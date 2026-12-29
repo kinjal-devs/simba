@@ -16,7 +16,8 @@ class RMSNorm(nn.Module):
         self.epsilon = epsilon
 
     def forward(self, value: torch.Tensor) -> torch.Tensor:
-        normalized = value * torch.rsqrt(value.float().pow(2).mean(dim=-1, keepdim=True) + self.epsilon)
+        variance = value.float().pow(2).mean(dim=-1, keepdim=True)
+        normalized = value * torch.rsqrt(variance + self.epsilon)
         return normalized.to(dtype=value.dtype) * self.weight
 
 
@@ -41,7 +42,6 @@ class CausalSelfAttention(nn.Module):
         self.n_kv_heads = config.n_kv_heads
         self.head_dim = config.d_model // config.n_heads
         self.rope_theta = config.rope_theta
-        self.dropout = config.dropout
         self.q_proj = nn.Linear(config.d_model, config.n_heads * self.head_dim, bias=False)
         self.k_proj = nn.Linear(config.d_model, config.n_kv_heads * self.head_dim, bias=False)
         self.v_proj = nn.Linear(config.d_model, config.n_kv_heads * self.head_dim, bias=False)
@@ -62,7 +62,7 @@ class CausalSelfAttention(nn.Module):
             key = key.repeat_interleave(repeats, dim=1)
             val = val.repeat_interleave(repeats, dim=1)
 
-        scores = (query @ key.transpose(-2, -1)) * (self.head_dim ** -0.5)
+        scores = (query @ key.transpose(-2, -1)) * (self.head_dim**-0.5)
         causal = torch.ones(length, length, device=value.device, dtype=torch.bool).tril()
         scores = scores.masked_fill(~causal, torch.finfo(scores.dtype).min)
         weights = F.softmax(scores.float(), dim=-1).to(dtype=scores.dtype)
