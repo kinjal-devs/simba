@@ -112,6 +112,122 @@ std::string utf8_replace_invalid(const std::string& input) {
     return output;
 }
 
+
+struct LayerKVCache {
+    std::vector<float> keys;
+    std::vector<float> values;
+};
+
+const Tensor& find_tensor(
+    const std::unordered_map<std::string, Tensor>& tensors, const std::string& name) {
+    const auto it = tensors.find(name);
+    if (it == tensors.end()) throw std::runtime_error("missing SIMBA tensor: " + name);
+    return it->second;
+}
+
+void apply_rope_at_position(
+    Matrix& x, std::size_t heads, std::size_t head_dim, float theta, std::size_t position) {
+    for (std::size_t head = 0; head < heads; ++head)
+        for (std::size_t pair = 0; pair < head_dim / 2; ++pair) {
+            const float inverse = 1.0F /
+                std::pow(theta, static_cast<float>(2 * pair) / static_cast<float>(head_dim));
+            const float angle = static_cast<float>(position) * inverse;
+            const float cosine = std::cos(angle), sine = std::sin(angle);
+            const std::size_t base = head * head_dim + pair * 2;
+            const float a = x[base], b = x[base + 1];
+            x[base] = a * cosine - b * sine;
+            x[base + 1] = b * cosine + a * sine;
+        }
+}
+
+std::vector<float> forward_cached_token(
+    std::uint32_t token_id, std::size_t position, const RuntimeConfig& c,
+    const std::unordered_map<std::string, Tensor>& tensors,
+    std::vector<LayerKVCache>& caches) {
+    if (position >= c.context_length) throw std::runtime_error("KV cache exceeds model context");
+    if (token_id >= c.vocab_size) throw std::runtime_error("prompt token outside vocabulary");
+
+    const std::size_t dim = c.d_model;
+    const std::size_t heads = c.n_heads;
+    const std::size_t kv_heads = c.n_kv_heads;
+    const std::size_t head_dim = dim / heads;
+    const std::size_t kv_dim = kv_heads * head_dim;
+    const std::size_t hidden = 4 * dim;
+    if (caches.size() != c.n_layers) throw std::runtime_error("KV cache layer count mismatch");
+
+    const auto& embedding = find_tensor(tensors, "token_embedding.weight");
+    if (embedding.shape != std::vector<std::uint32_t>{c.vocab_size, c.d_model})
+        throw std::runtime_error("embedding shape mismatch");
+    Matrix x(dim);
+    std::copy_n(
+        embedding.values.begin() + static_cast<std::ptrdiff_t>(token_id * dim),
+        dim, x.begin());
+
+    for (std::size_t layer = 0; layer < c.n_layers; ++layer) {
+        const std::string prefix = "blocks." + std::to_string(layer) + ".";
+        auto& cache = caches[layer];
+        if (cache.keys.size() != position * kv_dim || cache.values.size() != position * kv_dim)
+            throw std::runtime_error("KV cache position mismatch");
+
+        Matrix residual = x;
+        Matrix norm = x;
+        rms_norm(norm, 1, dim, find_tensor(tensors, prefix + "attention_norm.weight"));
+        Matrix q = linear(norm, 1, dim, find_tensor(tensors, prefix + "attention.q_proj.weight"), dim);
+        Matrix k = linear(norm, 1, dim, find_tensor(tensors, prefix + "attention.k_proj.weight"), kv_dim);
+        Matrix v = linear(norm, 1, dim, find_tensor(tensors, prefix + "attention.v_proj.weight"), kv_dim);
+        apply_rope_at_position(q, heads, head_dim, c.rope_theta, position);
+        apply_rope_at_position(k, kv_heads, head_dim, c.rope_theta, position);
+        cache.keys.insert(cache.keys.end(), k.begin(), k.end());
+        cache.values.insert(cache.values.end(), v.begin(), v.end());
+
+        Matrix attended(dim, 0.0F);
+        const std::size_t repeat = heads / kv_heads;
+        for (std::size_t h = 0; h < heads; ++h) {
+            const std::size_t kv_head = h / repeat;
+            std::vector<float> scores(position + 1);
+            float maximum = -std::numeric_limits<float>::infinity();
+            for (std::size_t t = 0; t <= position; ++t) {
+                float score = 0.0F;
+                const std::size_t key_base = t * kv_dim + kv_head * head_dim;
+                const std::size_t query_base = h * head_dim;
+                for (std::size_t j = 0; j < head_dim; ++j)
+                    score += q[query_base + j] * cache.keys[key_base + j];
+                scores[t] = score / std::sqrt(static_cast<float>(head_dim));
+                maximum = std::max(maximum, scores[t]);
+            }
+            float denominator = 0.0F;
+            for (auto& score : scores) {
+                score = std::exp(score - maximum);
+                denominator += score;
+            }
+            for (std::size_t t = 0; t <= position; ++t) {
+                const float weight = scores[t] / denominator;
+                const std::size_t value_base = t * kv_dim + kv_head * head_dim;
+                const std::size_t output_base = h * head_dim;
+                for (std::size_t j = 0; j < head_dim; ++j)
+                    attended[output_base + j] += weight * cache.values[value_base + j];
+            }
+        }
+
+        x = linear(attended, 1, dim, find_tensor(tensors, prefix + "attention.out_proj.weight"), dim);
+        for (std::size_t i = 0; i < dim; ++i) x[i] += residual[i];
+
+        residual = x;
+        norm = x;
+        rms_norm(norm, 1, dim, find_tensor(tensors, prefix + "feed_forward_norm.weight"));
+        Matrix gate = linear(norm, 1, dim, find_tensor(tensors, prefix + "feed_forward.gate.weight"), hidden);
+        Matrix up = linear(norm, 1, dim, find_tensor(tensors, prefix + "feed_forward.up.weight"), hidden);
+        for (std::size_t i = 0; i < hidden; ++i)
+            gate[i] = (gate[i] / (1.0F + std::exp(-gate[i]))) * up[i];
+        Matrix down = linear(gate, 1, hidden, find_tensor(tensors, prefix + "feed_forward.down.weight"), dim);
+        for (std::size_t i = 0; i < dim; ++i) x[i] = down[i] + residual[i];
+    }
+
+    rms_norm(x, 1, dim, find_tensor(tensors, "final_norm.weight"));
+    Matrix output = linear(x, 1, dim, find_tensor(tensors, "output.weight"), c.vocab_size);
+    return output;
+}
+
 }  // namespace
 
 Runtime Runtime::load(const std::string& path) {
@@ -263,15 +379,47 @@ std::vector<float> Runtime::logits(const std::vector<std::uint32_t>& ids) const 
     return std::vector<float>(final.end() - static_cast<std::ptrdiff_t>(c.vocab_size), final.end());
 }
 
+
+std::vector<float> Runtime::logits_cached(const std::vector<std::uint32_t>& ids) const {
+    if (ids.empty() || ids.size() > config_.context_length)
+        throw std::runtime_error("prompt length outside model context");
+    std::vector<LayerKVCache> caches(config_.n_layers);
+    std::vector<float> scores;
+    for (std::size_t position = 0; position < ids.size(); ++position)
+        scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+    return scores;
+}
+
 std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_tokens) const {
     auto ids = encode(prompt);
     if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
+    if (ids.size() > config_.context_length)
+        ids.erase(ids.begin(), ids.end() - config_.context_length);
+    if (max_new_tokens == 0) return utf8_replace_invalid(decode(ids));
+
+    std::vector<LayerKVCache> caches(config_.n_layers);
+    std::vector<float> scores;
+    for (std::size_t position = 0; position < ids.size(); ++position)
+        scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+
     for (std::uint32_t n = 0; n < max_new_tokens; ++n) {
-        if (ids.size() > config_.context_length) ids.erase(ids.begin(), ids.end() - config_.context_length);
-        const auto scores = logits(ids);
-        const auto best = static_cast<std::uint32_t>(std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
+        const auto best = static_cast<std::uint32_t>(
+            std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
         ids.push_back(best);
         if (best == 2) break;
+        if (n + 1 == max_new_tokens) break;
+
+        const std::size_t cached_tokens = caches.front().keys.size() /
+            (static_cast<std::size_t>(config_.n_kv_heads) *
+             (config_.d_model / config_.n_heads));
+        if (cached_tokens >= config_.context_length) {
+            ids.erase(ids.begin(), ids.end() - config_.context_length);
+            caches.assign(config_.n_layers, LayerKVCache{});
+            for (std::size_t position = 0; position < ids.size(); ++position)
+                scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+        } else {
+            scores = forward_cached_token(best, cached_tokens, config_, tensors_, caches);
+        }
     }
     return utf8_replace_invalid(decode(ids));
 }
