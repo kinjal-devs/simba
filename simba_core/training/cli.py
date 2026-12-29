@@ -5,9 +5,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from simba_core.tokenizer import EOS_ID, Tokenizer
-from simba_core.tokenizer.corpus import deduplicate_documents, load_text_documents, split_documents
 from simba_core.model import ModelConfig, SIMBATransformer
+from simba_core.tokenizer import EOS_ID, Tokenizer
+from simba_core.tokenizer.corpus import (
+    deduplicate_documents,
+    load_text_documents,
+    split_documents,
+)
 from simba_core.training import TokenBlockDataset, TrainingConfig, train_model
 
 
@@ -16,7 +20,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("corpus", type=Path, help="directory containing UTF-8 .txt files")
     parser.add_argument("--tokenizer", type=Path, required=True, help="M1 tokenizer JSON file")
     parser.add_argument("--output", type=Path, default=Path("artifacts/simba_checkpoint.pt"))
-    parser.add_argument("--epochs", type=int, default=1)
+    parser.add_argument("--resume-from", type=Path, help="resume from a training checkpoint")
+    parser.add_argument("--epochs", type=int, default=1, help="total target epoch count")
     parser.add_argument("--block-size", type=int, default=64)
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--d-model", type=int, default=64)
@@ -78,6 +83,7 @@ def main() -> None:
             device=args.device,
         ),
         checkpoint_path=args.output,
+        resume_from=args.resume_from,
     )
     for row in history:
         print(
