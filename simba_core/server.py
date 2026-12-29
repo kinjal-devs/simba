@@ -7,6 +7,8 @@ import ctypes
 import json
 import os
 import secrets
+import select
+import socket
 import threading
 import time
 import uuid
@@ -38,18 +40,24 @@ class NativeModel:
         if not self.handle:
             raise SimbaError(self.error())
         self._closed = False
+        self._generation_lock = threading.Lock()
 
     def error(self) -> str:
         value = self.library.simba_last_error()
         return value.decode("utf-8", errors="replace") if value else "unknown native error"
 
     def close(self) -> None:
-        if not self._closed and self.handle:
-            self.library.simba_model_unload(self.handle)
-            self.handle = None
-            self._closed = True
+        with self._generation_lock:
+            if not self._closed and self.handle:
+                self.library.simba_model_unload(self.handle)
+                self.handle = None
+                self._closed = True
 
     def stream(self, prompt: str, max_tokens: int, on_text: Any) -> bool:
+        with self._generation_lock:
+            return self._stream_unlocked(prompt, max_tokens, on_text)
+
+    def _stream_unlocked(self, prompt: str, max_tokens: int, on_text: Any) -> bool:
         callback_type = ctypes.CFUNCTYPE(
             ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p
         )
@@ -149,6 +157,15 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                 raise ValueError("JSON body must be an object")
             return value
 
+        def _client_connected(self) -> bool:
+            try:
+                readable, _, _ = select.select([self.connection], [], [], 0)
+                if readable:
+                    return self.connection.recv(1, socket.MSG_PEEK) != b\"\"
+                return True
+            except OSError:
+                return False
+
         def do_OPTIONS(self) -> None:
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "http://127.0.0.1")
@@ -212,7 +229,10 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                     return
 
                 if self.path == "/v1/chat/completions":
-                    prompt = _message_prompt(payload.get("messages", []))
+                    messages = payload.get("messages", [])
+                    if not isinstance(messages, list):
+                        raise ValueError("messages must be a list")
+                    prompt = _message_prompt(messages)
                 else:
                     prompt = payload.get("prompt", "")
                 if not isinstance(prompt, str) or "\\x00" in prompt:
@@ -238,6 +258,8 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                     self.wfile.flush()
 
                     def emit(chunk: str) -> bool:
+                        if not self._client_connected():
+                            return False
                         choice_delta = {"content": chunk} if is_chat else {}
                         choice = {"index": 0, "delta": choice_delta} if is_chat else {
                             "index": 0, "text": chunk, "finish_reason": None
