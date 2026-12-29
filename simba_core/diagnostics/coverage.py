@@ -84,6 +84,12 @@ def measure_coverage_in_temporary_workspace(
             }
 
         if test_run.returncode != 0:
+            if "No module named coverage" in test_run.stderr:
+                return {
+                    "status": "unavailable",
+                    "reason": "coverage.py is not installed in the active Python environment.",
+                    "install_hint": 'Install SIMBA development dependencies with: python -m pip install -e ".[dev]"',
+                }
             return {
                 "status": "tests_failed",
                 "returncode": test_run.returncode,
