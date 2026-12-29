@@ -8,6 +8,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <stdexcept>
 
 struct simba_handle {
     simba::Runtime runtime;
