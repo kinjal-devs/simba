@@ -1,4 +1,5 @@
 import pytest
+
 from simba_core.knowledge import KnowledgeStore
 
 
