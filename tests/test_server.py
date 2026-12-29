@@ -61,6 +61,15 @@ def test_local_server_health_generate_and_openai_chat() -> None:
         assert status == 200
         assert json.loads(body)["model_loaded"] is True
 
+        status, _, body = _request(server, "GET", "/v1/models")
+        assert status == 200
+        assert json.loads(body)["data"][0]["object"] == "model"
+
+        status, content_type, body = _request(server, "GET", "/")
+        assert status == 200
+        assert content_type.startswith("text/html")
+        assert b"SIMBA Local" in body
+
         status, _, body = _request(
             server, "POST", "/generate", {"prompt": "test", "max_new_tokens": 4}
         )
@@ -73,6 +82,12 @@ def test_local_server_health_generate_and_openai_chat() -> None:
         assert status == 200
         result = json.loads(body)
         assert result["choices"][0]["message"]["content"] == "hello world"
+
+        status, _, body = _request(server, "POST", "/v1/completions", {
+            "prompt": "test", "max_tokens": 4
+        })
+        assert status == 200
+        assert json.loads(body)["choices"][0]["text"] == "hello world"
     finally:
         server.shutdown()
         server.server_close()
