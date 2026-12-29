@@ -101,8 +101,11 @@ def train_model(
     checkpoint_path: str | Path | None = None,
     resume_from: str | Path | None = None,
     data_fingerprint: str | None = None,
+    best_checkpoint_path: str | Path | None = None,
 ) -> list[dict[str, float | int | None]]:
     settings = config or TrainingConfig()
+    if best_checkpoint_path is not None and validation_dataset is None:
+        raise ValueError("best_checkpoint_path requires a validation dataset")
     torch.manual_seed(settings.seed)
     device = torch.device(settings.device)
     model.to(device)
@@ -149,6 +152,7 @@ def train_model(
         restore_rng_state(payload)
 
     history: list[dict[str, float | int | None]] = []
+    best_validation_loss = math.inf
     for epoch in range(start_epoch + 1, settings.epochs + 1):
         model.train()
         batch_losses: list[float] = []
@@ -175,6 +179,17 @@ def train_model(
                 "learning_rate": scheduler.get_last_lr()[0],
             }
         )
+        if best_checkpoint_path is not None and validation_loss is not None and validation_loss < best_validation_loss:
+            best_validation_loss = validation_loss
+            save_checkpoint(
+                best_checkpoint_path,
+                model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                epoch=epoch,
+                step=step,
+                data_fingerprint=data_fingerprint,
+            )
         if checkpoint_path is not None:
             save_checkpoint(
                 checkpoint_path,
