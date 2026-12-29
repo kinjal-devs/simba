@@ -275,6 +275,9 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
 
                     completed = model.stream(prompt, max_tokens, emit)
                     if completed:
+                        final_choice = {"index": 0, "delta": {}, "finish_reason": "stop"} if is_chat else {"index": 0, "text": "", "finish_reason": "stop"}
+                        final_event = {"id": request_id, "object": "chat.completion.chunk" if is_chat else "text_completion", "created": created, "model": Path(model.path).name, "choices": [final_choice]}
+                        self.wfile.write(("data: " + json.dumps(final_event) + "\n\n").encode("utf-8"))
                         self.wfile.write(b"data: [DONE]\n\n")
                         self.wfile.flush()
                     return
