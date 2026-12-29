@@ -6,11 +6,12 @@ individual UTF-8 bytes, and learned merge IDs follow in training order.
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass
 import json
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
-from typing import Iterable
 
 PAD_ID = 0
 BOS_ID = 1
@@ -61,7 +62,7 @@ class BPETrainer:
                 index += 1
         return output
 
-    def train(self, documents: Iterable[str]) -> "Tokenizer":
+    def train(self, documents: Iterable[str]) -> Tokenizer:
         sequences: list[list[int]] = []
         token_bytes: dict[int, bytes] = {
             BYTE_OFFSET + value: bytes((value,)) for value in range(256)
@@ -77,7 +78,7 @@ class BPETrainer:
         while BASE_VOCAB_SIZE + len(merges) < self.vocab_size:
             pair_counts: Counter[tuple[int, int]] = Counter()
             for sequence in sequences:
-                pair_counts.update(zip(sequence, sequence[1:]))
+                pair_counts.update(pairwise(sequence))
 
             if not pair_counts:
                 break
@@ -187,11 +188,11 @@ class Tokenizer:
         )
 
     @classmethod
-    def load(cls, path: str | Path) -> "Tokenizer":
+    def load(cls, path: str | Path) -> Tokenizer:
         """Load and validate a tokenizer specification."""
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
-            raise ValueError("tokenizer file must contain a JSON object")
+            raise TypeError("tokenizer file must contain a JSON object")
         if payload.get("format") != FORMAT_NAME:
             raise ValueError("unsupported tokenizer format")
         if payload.get("version") != FORMAT_VERSION:
@@ -202,12 +203,12 @@ class Tokenizer:
             raise ValueError("incompatible special token definitions")
         raw_merges = payload.get("merges")
         if not isinstance(raw_merges, list):
-            raise ValueError("merges must be a list")
+            raise TypeError("merges must be a list")
 
         merges: list[Merge] = []
         for index, item in enumerate(raw_merges):
             if not isinstance(item, dict):
-                raise ValueError(f"merge {index} must be an object")
+                raise TypeError(f"merge {index} must be an object")
             left_id = item.get("left_id")
             right_id = item.get("right_id")
             if (
@@ -216,10 +217,10 @@ class Tokenizer:
                 or isinstance(right_id, bool)
                 or not isinstance(right_id, int)
             ):
-                raise ValueError(f"merge {index} child IDs must be integers")
+                raise TypeError(f"merge {index} child IDs must be integers")
             token_hex = item.get("token_bytes_hex")
             if not isinstance(token_hex, str):
-                raise ValueError(f"merge {index} token bytes must be hexadecimal text")
+                raise TypeError(f"merge {index} token bytes must be hexadecimal text")
             try:
                 token_bytes = bytes.fromhex(token_hex)
             except ValueError as exc:
