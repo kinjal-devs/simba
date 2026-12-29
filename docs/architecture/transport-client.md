@@ -104,8 +104,8 @@ rate limiting, multi-user authentication, and production process supervision are
 Header: engine/include/simba/c_api.h.
 
 - simba_model_load(path) returns an opaque handle.
-- simba_generate(handle, prompt, limit) returns a malloc-owned UTF-8 string; release it
-  with simba_free_string.
+- simba_generate(handle, prompt, limit, output_length) returns a malloc-owned byte string and
+  writes its byte length; release it with simba_free_string.
 - simba_generate_stream(handle, prompt, limit, callback, user_data) sends generated text
   chunks to the callback. Return non-zero to continue or zero to cancel.
 - simba_model_unload(handle) releases the model.
