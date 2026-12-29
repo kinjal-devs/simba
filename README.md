@@ -2,7 +2,7 @@
 
 SIMBA is an independent, zero-budget software project to build and understand a language-model stack: tokenizer, trainable transformer, model format, native inference engine, and application/API layer.
 
-> **Status:** M0 foundation, M1 reference tokenizer, and M2 reference Transformer/training implementation are committed. M1 has passed local tests and lint. M2 local and CI verification is pending; no useful general-purpose model has been trained.
+> **Status:** M0 foundation, M1 reference tokenizer, and M2 reference Transformer/training implementation are committed. M1 has passed local tests and lint. M2 local verification is being completed; no useful general-purpose model has been trained.
 
 ## Project principles
 
@@ -12,6 +12,7 @@ SIMBA is an independent, zero-budget software project to build and understand a 
 - Track licenses for code, dependencies, model weights, and datasets separately.
 - Build a correct scalar reference implementation before performance-specific kernels.
 - Keep the Python training path separate from the native inference runtime.
+- Self-diagnostics are read-only by default; source changes always require explicit approval.
 
 ## Planned engineering chain
 
@@ -51,7 +52,30 @@ M1 passed local verification: 11 tests, Ruff lint, and a sample tokenizer-traini
 - `simba-train` CPU-capable command-line entry point
 - Tests for causal behavior, loss, parameter updates, and checkpoint save/resume
 
-M2 code is committed; local and GitHub Actions verification is pending. A tiny training run validates plumbing only, not model quality.
+M2 code is committed. Local Windows verification exposed and corrected a tiny test-model GQA configuration mismatch; rerun the complete suite before marking M2 verified. A tiny training run validates plumbing only, not model quality.
+
+### Self-Diagnostic & Improvement Engine — initial foundation
+
+- Read-only Python syntax, project structure, dependency declaration, tests and documentation inspection
+- Findings classified by severity and category, with evidence and recommendations
+- Local append-only history with recurring finding counts
+- Disposable-copy pytest verification with timeout and captured output
+- JSON diagnostic reports; no source patching or automatic healing
+- Explicit limitation notices where reasoning quality and runtime performance need real benchmarks
+
+Run a read-only scan:
+
+```bash
+simba-diagnose
+```
+
+Run the scan and test suite in a disposable workspace copy:
+
+```bash
+simba-diagnose --verify
+```
+
+By default reports and history are written under `.simba/diagnostics/`. This folder is local and ignored by Git. The verification workspace is temporary and deleted afterward. **It is not an OS security sandbox**: child processes run with the current user's permissions and may access the network. Only run verification on trusted project code. The engine never edits source code.
 
 ## Build and test
 
