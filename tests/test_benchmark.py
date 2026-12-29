@@ -1,0 +1,23 @@
+import json
+
+import pytest
+
+from simba_core.training.benchmark import load_benchmark, _token_f1
+
+
+def test_load_benchmark_jsonl(tmp_path):
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(json.dumps({"prompt": "Question?", "reference": "Answer."}) + "\n")
+    assert load_benchmark(path) == [{"prompt": "Question?", "reference": "Answer."}]
+
+
+def test_load_benchmark_rejects_empty_reference(tmp_path):
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(json.dumps({"prompt": "Question?", "reference": " "}) + "\n")
+    with pytest.raises(ValueError):
+        load_benchmark(path)
+
+
+def test_token_f1_normalizes_case_and_whitespace():
+    assert _token_f1("The answer", "the answer") == 1.0
+    assert _token_f1("one two", "one three") == pytest.approx(0.5)
