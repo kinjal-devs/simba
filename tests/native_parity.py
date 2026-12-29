@@ -21,6 +21,53 @@ def run_text(args: list[str]) -> str:
     return completed.stdout.strip()
 
 
+
+def sanitize_utf8(data: bytes) -> str:
+    """Mirror the native runtime's byte-for-byte UTF-8 replacement policy."""
+    replacement = b"\xef\xbf\xbd"
+    output = bytearray()
+    index = 0
+    while index < len(data):
+        lead = data[index]
+        if lead <= 0x7F:
+            output.append(lead)
+            index += 1
+            continue
+        if 0xC2 <= lead <= 0xDF:
+            count, codepoint = 2, lead & 0x1F
+        elif 0xE0 <= lead <= 0xEF:
+            count, codepoint = 3, lead & 0x0F
+        elif 0xF0 <= lead <= 0xF4:
+            count, codepoint = 4, lead & 0x07
+        else:
+            output.extend(replacement)
+            index += 1
+            continue
+        if index + count > len(data):
+            output.extend(replacement)
+            break
+        valid = 1
+        while valid < count and data[index + valid] & 0xC0 == 0x80:
+            codepoint = (codepoint << 6) | (data[index + valid] & 0x3F)
+            valid += 1
+        if valid != count:
+            output.extend(replacement)
+            index += 1
+            continue
+        invalid = (
+            (count == 3 and codepoint < 0x800)
+            or (count == 4 and codepoint < 0x10000)
+            or 0xD800 <= codepoint <= 0xDFFF
+            or codepoint > 0x10FFFF
+        )
+        if invalid:
+            output.extend(replacement)
+            index += 1
+            continue
+        output.extend(data[index : index + count])
+        index += count
+    return output.decode("utf-8")
+
 def main() -> None:
     logits_executable = Path(sys.argv[1]).resolve()
     artifact = Path(sys.argv[2]).resolve()
@@ -28,6 +75,7 @@ def main() -> None:
     generator_executable = logits_executable.with_name("simba-generate")
     checkpoint = artifact.with_suffix(".pt")
     tokenizer_path = artifact.with_suffix(".json")
+    runtime_smoke_executable = logits_executable.with_name("simba_runtime_smoke")
 
     torch.manual_seed(2026)
     tokenizer = BPETrainer(vocab_size=280, min_frequency=1).train(
@@ -45,6 +93,7 @@ def main() -> None:
     tokenizer.save(tokenizer_path)
     save_checkpoint(checkpoint, model)
     export_checkpoint(checkpoint, tokenizer_path, artifact)
+    subprocess.run([str(runtime_smoke_executable), str(artifact)], check=True)
 
     sample = "SIMBA — नमस्ते 🙂 café"
     expected_ids = tokenizer.encode(sample)
@@ -98,7 +147,7 @@ def main() -> None:
             reference_ids.append(next_id)
             if next_id == 2:
                 break
-    expected_text = tokenizer.decode_bytes(reference_ids).decode("utf-8", errors="replace")
+    expected_text = sanitize_utf8(tokenizer.decode_bytes(reference_ids))
     generated_result = subprocess.run(
         [str(generator_executable), str(artifact), "SIMBA", "40"],
         check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
