@@ -17,6 +17,11 @@ from pathlib import Path
 from typing import Any
 
 
+STREAM_CALLBACK = ctypes.CFUNCTYPE(
+    ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p
+)
+
+
 class SimbaError(RuntimeError):
     pass
 
@@ -28,9 +33,7 @@ class NativeModel:
         self.library.simba_model_load.restype = ctypes.c_void_p
         self.library.simba_model_unload.argtypes = [ctypes.c_void_p]
         self.library.simba_generate_stream.argtypes = [
-            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32,
-            ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p),
-            ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, STREAM_CALLBACK, ctypes.c_void_p,
         ]
         self.library.simba_generate_stream.restype = ctypes.c_int
         self.library.simba_last_error.argtypes = []
@@ -58,10 +61,6 @@ class NativeModel:
             return self._stream_unlocked(prompt, max_tokens, on_text)
 
     def _stream_unlocked(self, prompt: str, max_tokens: int, on_text: Any) -> bool:
-        callback_type = ctypes.CFUNCTYPE(
-            ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p
-        )
-
         def receive(pointer: int, length: int, _user_data: int) -> int:
             try:
                 chunk = ctypes.string_at(pointer, length).decode("utf-8")
@@ -69,7 +68,7 @@ class NativeModel:
             except (BrokenPipeError, ConnectionError, OSError):
                 return 0
 
-        callback = callback_type(receive)
+        callback = STREAM_CALLBACK(receive)
         status = self.library.simba_generate_stream(
             self.handle, prompt.encode("utf-8"), max_tokens, callback, None
         )
