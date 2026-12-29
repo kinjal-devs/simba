@@ -97,3 +97,81 @@ def test_verifier_rejects_invalid_timeout(tmp_path) -> None:
         assert "positive" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+
+def test_investigator_identifies_static_syntax_cause() -> None:
+    from simba_core.diagnostics.investigator import investigate_report
+
+    report = {
+        "findings": [{
+            "code": "PY-SYNTAX",
+            "evidence": "invalid syntax at app.py:4",
+            "file": "app.py",
+            "line": 4,
+            "recommendation": "Fix syntax.",
+        }]
+    }
+    result = investigate_report(report)
+    item = result["findings"][0]
+    assert item["status"] == "detected_cause"
+    assert item["confidence"] == "high"
+    assert "app.py:4" in item["evidence"][1]
+    assert result["mode"] == "read_only"
+
+
+def test_investigator_does_not_overclaim_assertion_root_cause() -> None:
+    from simba_core.diagnostics.investigator import investigate_report
+
+    report = {
+        "findings": [],
+        "verification": {
+            "failures": [{
+                "test": "test_total",
+                "file": "tests/test_math.py",
+                "line": 9,
+                "exception": "AssertionError",
+                "message": "expected 4, got 3",
+            }]
+        },
+    }
+    result = investigate_report(report)
+    item = result["test_failures"][0]
+    assert item["status"] == "failure_mechanism_identified"
+    assert "does not establish" in item["likely_cause"]
+    assert item["confidence"] == "medium"
+
+
+def test_investigator_correlates_recurring_history_without_mutation(tmp_path) -> None:
+    from simba_core.diagnostics.investigator import investigate_report
+
+    history = tmp_path / "history.json"
+    history.write_text(
+        json.dumps([
+            {"finding_codes": ["PY-SYNTAX"]},
+            {"finding_codes": ["PY-SYNTAX", "DEP-DUPLICATE"]},
+        ]),
+        encoding="utf-8",
+    )
+    before = history.read_text(encoding="utf-8")
+    result = investigate_report(
+        {"findings": [{
+            "code": "PY-SYNTAX",
+            "evidence": "parse failed",
+            "recommendation": "Inspect syntax.",
+        }]},
+        history_path=history,
+    )
+    assert result["findings"][0]["recurrence_count"] == 2
+    assert history.read_text(encoding="utf-8") == before
+
+
+def test_investigator_handles_missing_or_malformed_history(tmp_path) -> None:
+    from simba_core.diagnostics.investigator import investigate_report
+
+    result = investigate_report(
+        {"findings": [{"code": "CUSTOM", "evidence": "unknown", "recommendation": "Review."}]},
+        history_path=tmp_path / "missing.json",
+    )
+    assert result["findings"][0]["status"] == "hypothesis_needs_review"
+    assert result["findings"][0]["recurrence_count"] == 0
