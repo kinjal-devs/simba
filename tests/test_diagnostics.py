@@ -4,22 +4,71 @@ import json
 
 from simba_core.diagnostics.history import record_report
 from simba_core.diagnostics.inspector import inspect_project, write_report
-from simba_core.diagnostics.verification import verify_in_temporary_workspace
+from simba_core.diagnostics.verification import (
+    _extract_failures,
+    verify_in_temporary_workspace,
+)
 
 
 def test_inspector_reports_quality_and_performance_limits(tmp_path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_sample.py").write_text(
-        "def test_ok():\n    assert True\n", encoding="utf-8"
+        "def test_ok():\\n    assert True\\n", encoding="utf-8"
     )
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\ndependencies = ["sample>=1"]\n', encoding="utf-8"
+        '[project]\\ndependencies = ["sample>=1"]\\n', encoding="utf-8"
     )
     report = inspect_project(tmp_path)
     codes = {finding["code"] for finding in report["findings"]}
     assert "QUALITY-NOT-MEASURED" in codes
     assert "PERF-NOT-MEASURED" in codes
     assert report["summary"]["test_files"] == 1
+
+
+def test_inspector_reports_exact_syntax_error_location(tmp_path) -> None:
+    source = tmp_path / "broken.py"
+    source.write_text("def broken(:\\n    pass\\n", encoding="utf-8")
+    report = inspect_project(tmp_path)
+    finding = next(item for item in report["findings"] if item["code"] == "PY-SYNTAX")
+    assert finding["file"] == "broken.py"
+    assert finding["line"] == 1
+    assert finding["column"] is not None
+    assert "invalid syntax" in finding["evidence"]
+
+
+def test_inspector_reports_missing_local_module(tmp_path) -> None:
+    package = tmp_path / "sample_pkg"
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    source = package / "app.py"
+    source.write_text("from .missing_module import run\\n", encoding="utf-8")
+    report = inspect_project(tmp_path)
+    finding = next(item for item in report["findings"] if item["code"] == "IMPORT-LOCAL-MISSING")
+    assert finding["file"] == "sample_pkg/app.py"
+    assert finding["line"] == 1
+    assert "sample_pkg.missing_module" in finding["evidence"]
+
+
+def test_verification_extracts_test_failure_location(tmp_path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    output = (
+        " FAILURES \\n"
+        "________________ test_broken_case ________________\\n"
+        "> /tmp/workspace/tests/test_sample.py:17 in test_broken_case\\n"
+        "E   AssertionError: expected 3, got 2\\n"
+    )
+    failures = _extract_failures(output, workspace)
+    assert failures == [{
+        "test": "test_broken_case",
+        "file": "tests/test_sample.py",
+        "line": 17,
+        "function": "test_broken_case",
+        "exception": "AssertionError",
+        "message": "expected 3, got 2",
+        "evidence": "Extracted from pytest's failure traceback; inspect the full output for surrounding context.",
+        "root_cause_status": "evidence_captured_needs_review",
+    }]
 
 
 def test_history_tracks_recurring_findings(tmp_path) -> None:
@@ -36,8 +85,8 @@ def test_report_writer_creates_parent_directory(tmp_path) -> None:
     destination = tmp_path / "reports" / "latest.json"
     write_report({"ok": True}, destination)
     contents = destination.read_text(encoding="utf-8")
-    assert contents.endswith("\n")
-    assert not contents.endswith(r"\n")
+    assert contents.endswith("\\n")
+    assert not contents.endswith(r"\\n")
     assert json.loads(contents) == {"ok": True}
 
 
