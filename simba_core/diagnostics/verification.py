@@ -12,8 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 import typing
+from pathlib import Path
 
 
 _FAILURE_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$", re.MULTILINE)
