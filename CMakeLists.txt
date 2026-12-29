@@ -4,18 +4,14 @@ project(simba LANGUAGES CXX)
 
 include(CTest)
 
-add_library(simba_engine STATIC
-    engine/src/simba.cpp
-    engine/src/runtime.cpp
-)
-target_include_directories(simba_engine
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>
-)
+add_library(simba_engine STATIC engine/src/simba.cpp engine/src/runtime.cpp)
+target_include_directories(simba_engine PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>)
 target_compile_features(simba_engine PUBLIC cxx_std_17)
 
 add_executable(simba-generate engine/src/main.cpp)
 target_link_libraries(simba-generate PRIVATE simba_engine)
+add_executable(simba-logits engine/src/logits.cpp)
+target_link_libraries(simba-logits PRIVATE simba_engine)
 
 if(MSVC)
     target_compile_options(simba_engine PRIVATE /W4 /permissive-)
