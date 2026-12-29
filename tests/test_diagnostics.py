@@ -13,10 +13,10 @@ from simba_core.diagnostics.verification import (
 def test_inspector_reports_quality_and_performance_limits(tmp_path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_sample.py").write_text(
-        "def test_ok():\\n    assert True\\n", encoding="utf-8"
+        "def test_ok():\n    assert True\n", encoding="utf-8"
     )
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\\ndependencies = ["sample>=1"]\\n', encoding="utf-8"
+        '[project]\ndependencies = ["sample>=1"]\n', encoding="utf-8"
     )
     report = inspect_project(tmp_path)
     codes = {finding["code"] for finding in report["findings"]}
@@ -27,7 +27,7 @@ def test_inspector_reports_quality_and_performance_limits(tmp_path) -> None:
 
 def test_inspector_reports_exact_syntax_error_location(tmp_path) -> None:
     source = tmp_path / "broken.py"
-    source.write_text("def broken(:\\n    pass\\n", encoding="utf-8")
+    source.write_text("def broken(:\n    pass\n", encoding="utf-8")
     report = inspect_project(tmp_path)
     finding = next(item for item in report["findings"] if item["code"] == "PY-SYNTAX")
     assert finding["file"] == "broken.py"
@@ -41,7 +41,7 @@ def test_inspector_reports_missing_local_module(tmp_path) -> None:
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     source = package / "app.py"
-    source.write_text("from .missing_module import run\\n", encoding="utf-8")
+    source.write_text("from .missing_module import run\n", encoding="utf-8")
     report = inspect_project(tmp_path)
     finding = next(item for item in report["findings"] if item["code"] == "IMPORT-LOCAL-MISSING")
     assert finding["file"] == "sample_pkg/app.py"
@@ -53,10 +53,10 @@ def test_verification_extracts_test_failure_location(tmp_path) -> None:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     output = (
-        " FAILURES \\n"
-        "________________ test_broken_case ________________\\n"
-        "> /tmp/workspace/tests/test_sample.py:17 in test_broken_case\\n"
-        "E   AssertionError: expected 3, got 2\\n"
+        " FAILURES \n"
+        "________________ test_broken_case ________________\n"
+        f"> {workspace / 'tests' / 'test_sample.py'}:17 in test_broken_case\n"
+        "E   AssertionError: expected 3, got 2\n"
     )
     failures = _extract_failures(output, workspace)
     assert failures == [{
@@ -85,8 +85,8 @@ def test_report_writer_creates_parent_directory(tmp_path) -> None:
     destination = tmp_path / "reports" / "latest.json"
     write_report({"ok": True}, destination)
     contents = destination.read_text(encoding="utf-8")
-    assert contents.endswith("\\n")
-    assert not contents.endswith(r"\\n")
+    assert contents.endswith("\n")
+    assert not contents.endswith(r"\n")
     assert json.loads(contents) == {"ok": True}
 
 
