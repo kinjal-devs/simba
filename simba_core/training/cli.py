@@ -1,4 +1,4 @@
-"""Command-line entry point for a tiny end-to-end SIMBA training run."""
+"""Command-line entry point for the deterministic M6 training pipeline."""
 
 from __future__ import annotations
 
@@ -6,20 +6,23 @@ import argparse
 from pathlib import Path
 
 from simba_core.model import ModelConfig, SIMBATransformer
-from simba_core.tokenizer import EOS_ID, Tokenizer
-from simba_core.tokenizer.corpus import (
-    deduplicate_documents,
-    load_text_documents,
+from simba_core.tokenizer import Tokenizer
+from simba_core.training.corpus import (
+    build_manifest,
+    load_documents,
     split_documents,
+    write_manifest,
 )
-from simba_core.training import TokenBlockDataset, TrainingConfig, train_model
+from simba_core.training.loop import TrainingConfig, train_model
+from simba_core.training.pipeline import build_tokenized_splits
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train a small SIMBA decoder-only Transformer.")
-    parser.add_argument("corpus", type=Path, help="directory containing UTF-8 .txt files")
-    parser.add_argument("--tokenizer", type=Path, required=True, help="M1 tokenizer JSON file")
+    parser = argparse.ArgumentParser(description="Train SIMBA from deterministic, leakage-aware corpus splits.")
+    parser.add_argument("corpus", type=Path, help="directory containing UTF-8 TXT, JSON or JSONL files")
+    parser.add_argument("--tokenizer", type=Path, required=True, help="tokenizer trained on this corpus's training split")
     parser.add_argument("--output", type=Path, default=Path("artifacts/simba_checkpoint.pt"))
+    parser.add_argument("--dataset-manifest", type=Path, default=Path("artifacts/dataset-manifest.json"))
     parser.add_argument("--resume-from", type=Path, help="resume from a training checkpoint")
     parser.add_argument("--epochs", type=int, default=1, help="total target epoch count")
     parser.add_argument("--block-size", type=int, default=64)
@@ -28,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--validation-fraction", type=float, default=0.05)
+    parser.add_argument("--test-fraction", type=float, default=0.05)
     parser.add_argument("--device", default="cpu")
     return parser
 
@@ -35,32 +40,23 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     tokenizer = Tokenizer.load(args.tokenizer)
-    documents = deduplicate_documents(load_text_documents([args.corpus]))
-    if not documents:
-        raise SystemExit("No non-empty UTF-8 text documents found.")
-    training_docs, validation_docs = split_documents(documents, validation_fraction=0.05)
-    if not training_docs:
-        training_docs, validation_docs = documents, []
-
-    def encode_documents(items: list[str]) -> list[int]:
-        tokens: list[int] = []
-        for document in items:
-            tokens.extend(tokenizer.encode(document))
-            tokens.append(EOS_ID)
-        return tokens
-
-    train_tokens = encode_documents(training_docs)
-    validation_tokens = encode_documents(validation_docs)
-    if len(train_tokens) < args.block_size + 1:
-        raise SystemExit(
-            f"Training corpus has {len(train_tokens)} tokens; "
-            f"need at least {args.block_size + 1} for block size {args.block_size}."
-        )
-    train_data = TokenBlockDataset(train_tokens, args.block_size)
-    validation_data = (
-        TokenBlockDataset(validation_tokens, args.block_size)
-        if len(validation_tokens) >= args.block_size + 1
-        else None
+    documents, blank_records = load_documents([args.corpus])
+    splits = split_documents(
+        documents,
+        validation_fraction=args.validation_fraction,
+        test_fraction=args.test_fraction,
+        blank_records_removed=blank_records,
+    )
+    manifest = build_manifest(
+        splits,
+        validation_fraction=args.validation_fraction,
+        test_fraction=args.test_fraction,
+    )
+    write_manifest(args.dataset_manifest, manifest)
+    tokenized = build_tokenized_splits(
+        splits,
+        tokenizer,
+        block_size=args.block_size,
     )
     model = SIMBATransformer(
         ModelConfig(
@@ -74,8 +70,8 @@ def main() -> None:
     )
     history = train_model(
         model,
-        train_data,
-        validation_data,
+        tokenized.train_dataset,
+        tokenized.validation_dataset,
         config=TrainingConfig(
             epochs=args.epochs,
             batch_size=args.batch_size,
@@ -84,6 +80,7 @@ def main() -> None:
         ),
         checkpoint_path=args.output,
         resume_from=args.resume_from,
+        data_fingerprint=str(manifest["dataset_sha256"]),
     )
     for row in history:
         print(
@@ -94,6 +91,16 @@ def main() -> None:
             f"validation_perplexity={row['validation_perplexity']} "
             f"learning_rate={row['learning_rate']:.8f}"
         )
+    print(
+        f"split_documents: train={len(splits.train)} "
+        f"validation={len(splits.validation)} test={len(splits.test)}"
+    )
+    print(
+        f"split_windows: train={len(tokenized.train_dataset)} "
+        f"validation={len(tokenized.validation_dataset) if tokenized.validation_dataset else 0} "
+        f"test={len(tokenized.test_dataset) if tokenized.test_dataset else 0}"
+    )
+    print(f"Dataset manifest saved to {args.dataset_manifest}")
     print(f"Checkpoint saved to {args.output}")
 
 
