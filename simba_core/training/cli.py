@@ -89,7 +89,10 @@ def main() -> None:
         print(
             f"epoch={row['epoch']} step={row['step']} "
             f"train_loss={row['train_loss']:.4f} "
-            f"validation_loss={row['validation_loss']}"
+            f"train_perplexity={row['train_perplexity']:.4f} "
+            f"validation_loss={row['validation_loss']} "
+            f"validation_perplexity={row['validation_perplexity']} "
+            f"learning_rate={row['learning_rate']:.8f}"
         )
     print(f"Checkpoint saved to {args.output}")
 
