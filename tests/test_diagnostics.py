@@ -226,3 +226,46 @@ def test_test_gap_analysis_does_not_modify_project_files(tmp_path) -> None:
     before = source.read_bytes()
     analyze_test_gaps(tmp_path)
     assert source.read_bytes() == before
+
+
+
+def test_dynamic_coverage_measures_lines_and_branches_in_temporary_workspace(tmp_path) -> None:
+    from simba_core.diagnostics.coverage import measure_coverage_in_temporary_workspace
+
+    package = tmp_path / "simba_core"
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "sample.py").write_text(
+        "def classify(value):\n"
+        "    if value > 0:\n"
+        "        return 'positive'\n"
+        "    return 'other'\n",
+        encoding="utf-8",
+    )
+    test_dir = tmp_path / "tests"
+    test_dir.mkdir()
+    (test_dir / "test_sample.py").write_text(
+        "from simba_core.sample import classify\n"
+        "def test_positive():\n"
+        "    assert classify(1) == 'positive'\n",
+        encoding="utf-8",
+    )
+
+    result = measure_coverage_in_temporary_workspace(tmp_path)
+    assert result["status"] == "passed"
+    assert result["mode"] == "dynamic_line_and_branch_coverage"
+    assert result["summary"]["files_measured"] == 1
+    assert result["summary"]["line_percent"] < 100
+    assert result["files"][0]["file"] == "simba_core/sample.py"
+    assert result["files"][0]["missing_line_numbers"]
+
+
+def test_dynamic_coverage_rejects_invalid_timeout(tmp_path) -> None:
+    from simba_core.diagnostics.coverage import measure_coverage_in_temporary_workspace
+
+    try:
+        measure_coverage_in_temporary_workspace(tmp_path, timeout_seconds=0)
+    except ValueError as exc:
+        assert "positive" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
