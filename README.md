@@ -68,8 +68,6 @@ python -m pytest -q
 ruff check .
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
-python -m pip install -e .
-python -m simba_core.server --model ./artifacts/model.simba --library ./build/libsimba.so
 ```
 
 ## Train, export and run
@@ -94,6 +92,14 @@ python -m simba_core.export.binary ./artifacts/simba_checkpoint.pt --tokenizer .
 ```
 
 The corpus must contain at least `block_size + 1` training tokens. Tiny CPU runs are for pipeline validation only. Larger training workloads require hardware and dataset benchmarking.
+
+Serve the exported model locally (after building the native library):
+
+```sh
+python -m simba_core.server --model ./artifacts/model.simba --library ./build/libsimba.so
+```
+
+Open `http://127.0.0.1:8787` for the local browser client. See `docs/architecture/transport-client.md` for API and streaming details.
 
 ## Native build
 
