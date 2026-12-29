@@ -184,16 +184,16 @@ def test_test_gap_analysis_finds_unlinked_module_and_named_callable_gap(tmp_path
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "maths.py").write_text(
-        "def add(a, b):\\n    return a + b\\n\\ndef subtract(a, b):\\n    return a - b\\n",
+        "def add(a, b):\n    return a + b\n\ndef subtract(a, b):\n    return a - b\n",
         encoding="utf-8",
     )
     (package / "unused.py").write_text(
-        "def transform(value):\\n    return value\\n", encoding="utf-8"
+        "def transform(value):\n    return value\n", encoding="utf-8"
     )
     tests = tmp_path / "tests"
     tests.mkdir()
     (tests / "test_maths.py").write_text(
-        "from sample_pkg import maths\\n\\ndef test_add():\\n    assert maths.add(1, 2) == 3\\n",
+        "from sample_pkg import maths\n\ndef test_add():\n    assert maths.add(1, 2) == 3\n",
         encoding="utf-8",
     )
 
@@ -212,7 +212,7 @@ def test_test_gap_analysis_finds_unlinked_module_and_named_callable_gap(tmp_path
 def test_test_gap_analysis_handles_syntax_errors_without_execution(tmp_path) -> None:
     from simba_core.diagnostics.test_gaps import analyze_test_gaps
 
-    (tmp_path / "broken.py").write_text("def broken(:\\n", encoding="utf-8")
+    (tmp_path / "broken.py").write_text("def broken(:\n", encoding="utf-8")
     result = analyze_test_gaps(tmp_path)
     assert result["summary"]["source_modules_analyzed"] == 1
     assert result["gaps"] == []
@@ -222,7 +222,7 @@ def test_test_gap_analysis_does_not_modify_project_files(tmp_path) -> None:
     from simba_core.diagnostics.test_gaps import analyze_test_gaps
 
     source = tmp_path / "module.py"
-    source.write_text("def run():\\n    return 1\\n", encoding="utf-8")
+    source.write_text("def run():\n    return 1\n", encoding="utf-8")
     before = source.read_bytes()
     analyze_test_gaps(tmp_path)
     assert source.read_bytes() == before
