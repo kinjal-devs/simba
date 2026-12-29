@@ -206,7 +206,7 @@ def main() -> None:
             cli_output = subprocess.run(
                 [str(generator_executable), str(artifact), "SIMBA", "8"],
                 check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
-            ).stdout.removesuffix("\\n")
+            ).stdout.removesuffix("\n")
             if c_text != cli_output:
                 raise AssertionError("C ABI one-shot generation differs from CLI output")
 
