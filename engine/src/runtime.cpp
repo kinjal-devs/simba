@@ -200,7 +200,7 @@ std::string Runtime::decode(const std::vector<std::uint32_t>& ids) const {
     std::string output;
     for (const auto id : ids) {
         if (id < 3) continue;
-        if (id == 3) { output.append("\\xEF\\xBF\\xBD", 3); continue; }
+        if (id == 3) { output.append("\xEF\xBF\xBD", 3); continue; }
         if (id >= token_bytes_.size() || token_bytes_[id].empty()) throw std::runtime_error("token ID out of range");
         output.append(reinterpret_cast<const char*>(token_bytes_[id].data()), token_bytes_[id].size());
     }
