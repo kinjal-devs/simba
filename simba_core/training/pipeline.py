@@ -80,8 +80,13 @@ def build_tokenized_splits(
     Documents are separated with BOS/EOS markers. Windows never cross from one
     dataset split into another, preventing validation/test text leakage.
     """
-    if block_size <= 0:
-        raise ValueError("block_size must be positive")
+    if isinstance(block_size, bool) or not isinstance(block_size, int) or block_size <= 0:
+        raise ValueError("block_size must be a positive integer")
+    if stride is not None and (
+        isinstance(stride, bool) or not isinstance(stride, int) or stride <= 0
+    ):
+        raise ValueError("stride must be a positive integer")
+
     train_tokens = _encode_split(
         splits.train, tokenizer, add_bos=add_bos, add_eos=add_eos
     )
@@ -90,13 +95,12 @@ def build_tokenized_splits(
     )
     test_tokens = _encode_split(splits.test, tokenizer, add_bos=add_bos, add_eos=add_eos)
 
-    try:
-        train_dataset = TokenBlockDataset(list(train_tokens), block_size, stride)
-    except ValueError as exc:
+    if len(train_tokens) < block_size + 1:
         raise ValueError(
             f"training split has {len(train_tokens)} tokens; "
             f"need at least {block_size + 1} for block_size={block_size}"
-        ) from exc
+        )
+    train_dataset = TokenBlockDataset(list(train_tokens), block_size, stride)
 
     def optional_dataset(tokens: tuple[int, ...]) -> TokenBlockDataset | None:
         if len(tokens) < block_size + 1:
@@ -120,8 +124,8 @@ def build_data_loaders(
     seed: int = 42,
 ) -> TrainingDataLoaders:
     """Build reproducible loaders: shuffle training only, preserve eval order."""
-    if batch_size <= 0:
-        raise ValueError("batch_size must be positive")
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
     if isinstance(seed, bool) or not isinstance(seed, int):
         raise TypeError("seed must be an integer")
     generator = torch.Generator()
