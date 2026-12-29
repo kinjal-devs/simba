@@ -89,7 +89,7 @@ Prepare the tokenizer from the training split only, then build deterministic tra
 simba-tokenize-data data/corpus --tokenizer-output artifacts/simba_tokenizer.json --vocab-size 512 --block-size 64 --batch-size 2
 ```
 
-See [M6.2 tokenizer and data-loader integration](docs/training/m6-tokenizer-loader.md) for leakage safeguards and the Python API.
+See [M6.2 tokenizer and data-loader integration](docs/training/m6-tokenizer-loader.md) for leakage safeguards and the Python API. See [M6.3-M6.7 complete workflow](docs/training/m6-complete-workflow.md) for pretraining, resume, held-out evaluation, instruction fine-tuning, and native acceptance.
 
 Train a tokenizer from UTF-8 text files:
 

@@ -70,9 +70,9 @@ class InstructionDataset(Dataset):
             response_ids = tokenizer.encode(response.strip()) + [EOS_ID]
             if len(response_ids) > block_size - 1:
                 raise ValueError(f"record {index}: response exceeds block_size")
-            prefix = [BOS_ID] + tokenizer.encode("### Instruction:\n" + prompt.strip() + "\n### Response:\n")
+            prompt_ids = tokenizer.encode("### Instruction:\n" + prompt.strip() + "\n### Response:\n")
             capacity = block_size - len(response_ids)
-            prefix = [BOS_ID] + prefix[-(capacity - 1):] if capacity > 1 else [BOS_ID]
+            prefix = [BOS_ID] + prompt_ids[-(capacity - 1):] if capacity > 1 else [BOS_ID]
             ids = prefix + response_ids
             inputs = ids[:-1]
             labels = [-100] * (len(prefix) - 1) + response_ids
