@@ -1,4 +1,4 @@
-"""Rule-based, read-only project inspection. No source files are modified."""
+"""Read-only code inspection with exact source locations and evidence."""
 
 from __future__ import annotations
 
@@ -23,6 +23,11 @@ class Finding:
     title: str
     evidence: str
     recommendation: str
+    file: str | None = None
+    line: int | None = None
+    column: int | None = None
+    source_line: str | None = None
+    confidence: str = "high"
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
@@ -33,26 +38,102 @@ def _read_toml(path: Path) -> dict[str, Any]:
         return {}
 
 
+def _source_line(path: Path, line: int | None) -> str | None:
+    if line is None:
+        return None
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return lines[line - 1].strip() if 0 < line <= len(lines) else None
+    except (OSError, UnicodeError):
+        return None
+
+
+def _is_local_module(base: Path, module: str, local_roots: set[str]) -> bool:
+    parts = module.split(".")
+    if not parts or parts[0] not in local_roots:
+        return True
+    target = base.joinpath(*parts)
+    return target.with_suffix(".py").is_file() or (target / "__init__.py").is_file()
+
+
+def _missing_local_imports(
+    path: Path, base: Path, tree: ast.AST, local_roots: set[str]
+) -> list[Finding]:
+    findings: list[Finding] = []
+    relative = path.relative_to(base)
+    package_parts = list(relative.parent.parts)
+    if not (path.parent / "__init__.py").exists():
+        package_parts = []
+
+    for node in ast.walk(tree):
+        modules: list[str] = []
+        if isinstance(node, ast.Import):
+            modules.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                keep = max(0, len(package_parts) - node.level + 1)
+                prefix = package_parts[:keep]
+                if node.module:
+                    prefix.extend(node.module.split("."))
+                module = ".".join(prefix)
+            else:
+                module = node.module or ""
+            if module:
+                modules.append(module)
+
+        for module in modules:
+            if not _is_local_module(base, module, local_roots):
+                findings.append(Finding(
+                    "IMPORT-LOCAL-MISSING", "error", "code",
+                    "Import points to a missing local module",
+                    f"Import '{module}' at {relative}:{node.lineno} cannot be resolved inside this repository.",
+                    "Check the module name, file path, package __init__.py files and spelling.",
+                    str(relative), node.lineno, node.col_offset + 1,
+                    _source_line(path, node.lineno),
+                ))
+    return findings
+
+
 def inspect_project(root: str | Path) -> dict[str, Any]:
-    """Inspect repository structure, Python syntax, dependencies and test presence."""
+    """Inspect Python syntax, local imports, dependencies and project structure."""
     base = Path(root).resolve()
     findings: list[Finding] = []
+    excluded = {".git", ".venv", "venv", "__pycache__", ".tox", "build", "dist"}
     py_files = sorted(
         path for path in base.rglob("*.py")
-        if not any(part in {".git", ".venv", "venv", "__pycache__"} for part in path.parts)
+        if not any(part in excluded for part in path.relative_to(base).parts)
     )
-    test_files = [path for path in py_files if "tests" in path.parts or path.name.startswith("test_")]
+    test_files = [
+        path for path in py_files
+        if "tests" in path.relative_to(base).parts or path.name.startswith("test_")
+    ]
     source_files = [path for path in py_files if path not in test_files]
+    local_roots = {
+        path.stem for path in base.glob("*.py")
+    } | {
+        path.name for path in base.iterdir()
+        if path.is_dir() and (path / "__init__.py").exists()
+    }
 
-    for path in source_files:
+    for path in py_files:
+        relative = str(path.relative_to(base))
         try:
-            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        except (OSError, UnicodeError, SyntaxError) as exc:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
+        except SyntaxError as exc:
             findings.append(Finding(
                 "PY-SYNTAX", "error", "code", "Python syntax error",
-                f"{path.relative_to(base)}: {exc}",
-                "Fix the syntax error, then rerun isolated verification.",
+                f"{exc.msg} at {relative}:{exc.lineno}:{exc.offset or 1}.",
+                "Correct this exact line, then rerun the diagnostic and tests.",
+                relative, exc.lineno, exc.offset, (exc.text or "").strip(),
             ))
+        except (OSError, UnicodeError) as exc:
+            findings.append(Finding(
+                "PY-READ", "error", "code", "Python file could not be read",
+                f"{relative}: {type(exc).__name__}: {exc}",
+                "Check file encoding and filesystem permissions.", relative,
+            ))
+        else:
+            findings.extend(_missing_local_imports(path, base, tree, local_roots))
 
     config = _read_toml(base / "pyproject.toml")
     project = config.get("project", {})
@@ -97,19 +178,21 @@ def inspect_project(root: str | Path) -> dict[str, Any]:
         Finding(
             "QUALITY-NOT-MEASURED", "info", "reasoning_quality",
             "Reasoning quality is not measured by static inspection",
-            "No trusted task benchmark or human-reviewed evaluation dataset is inferred automatically.",
-            "Add a versioned evaluation set with expected answers, scoring rules and regression thresholds.",
+            "No trusted task benchmark or human-reviewed evaluation dataset is configured.",
+            "Add versioned evaluation tasks, scoring rules and regression thresholds.",
+            confidence="high",
         ),
         Finding(
             "PERF-NOT-MEASURED", "info", "performance",
             "Runtime performance has not been benchmarked",
             "Static inspection does not establish latency, memory use or throughput.",
-            "Run repeatable workload benchmarks and record hardware, configuration and measurements.",
+            "Run repeatable workload benchmarks and record hardware and measurements.",
+            confidence="high",
         ),
     ])
     counts = Counter(item.severity for item in findings)
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "project": str(base),
         "summary": {
             "python_files": len(py_files),
@@ -127,5 +210,5 @@ def write_report(report: dict[str, Any], destination: str | Path) -> Path:
     """Write a JSON report to the caller-selected destination."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
     return path
