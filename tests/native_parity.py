@@ -173,6 +173,8 @@ def main() -> None:
         )
     # Exercise the shared C ABI, one-shot allocation/free, streaming and cancellation.
     shared_library = logits_executable.parent / "libsimba.so"
+    if not shared_library.is_file():
+        raise AssertionError(f"shared C ABI library is missing: {shared_library}")
     if shared_library.is_file():
         native = ctypes.CDLL(str(shared_library))
         native.simba_model_load.argtypes = [ctypes.c_char_p]
@@ -201,7 +203,11 @@ def main() -> None:
                 c_text = ctypes.string_at(pointer, output_length.value).decode("utf-8")
             finally:
                 native.simba_free_string(pointer)
-            if c_text != run_text([str(generator_executable), str(artifact), "SIMBA", "8"]):
+            cli_output = subprocess.run(
+                [str(generator_executable), str(artifact), "SIMBA", "8"],
+                check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
+            ).stdout.removesuffix("\\n")
+            if c_text != cli_output:
                 raise AssertionError("C ABI one-shot generation differs from CLI output")
 
             streamed_parts: list[str] = []
