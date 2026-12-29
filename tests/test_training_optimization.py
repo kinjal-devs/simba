@@ -1,7 +1,9 @@
 import random
 
 import pytest
-import torch
+
+torch = pytest.importorskip("torch")
+
 from torch.utils.data import DataLoader, TensorDataset
 
 from simba_core.training.optimization import EarlyStopping, seed_everything, train_accumulated_epoch
