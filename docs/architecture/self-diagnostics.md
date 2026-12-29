@@ -39,3 +39,19 @@ Static inspection cannot establish semantic correctness, security, model reasoni
 7. Proposed patch bundles with diffs, pre-change snapshots, explicit approval and post-approval rollback support.
 
 No planned extension may bypass the read-only default or the explicit approval gate for source modifications.
+
+
+## Exact code-level diagnostics (schema v2)
+
+The inspector now checks every discovered Python file, including tests, and reports syntax failures with repository-relative file path, line, column and source line. It also detects unresolved relative/absolute imports that point into packages present in the repository. These are deterministic static findings; they do not prove that every import or runtime behavior is correct.
+
+When `--verify` runs pytest, the verifier additionally extracts each failure's test ID, last traceback frame, repository-relative file, line, exception and message. The full captured stdout/stderr remains in the report. This is observed failure evidence, not an automatic claim that the last frame is the underlying root cause.
+
+## How to read the results
+
+- `file`, `line`, `column` and `source_line` point to the detected code location when available.
+- `confidence` describes confidence in the detection, not confidence in a proposed fix.
+- `root_cause_status=evidence_captured_needs_review` means SIMBA has captured a reproducible failure location and exception but has not proven the underlying cause.
+- Findings without a source location are project-level checks or limitations, not line-level code defects.
+
+The next investigation layer can correlate call paths, recent changes and repeated failures to propose a root cause. That conclusion must cite evidence and remain marked as a hypothesis until a targeted test confirms it.
