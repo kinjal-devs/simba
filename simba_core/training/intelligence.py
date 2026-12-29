@@ -5,7 +5,7 @@ import json
 import math
 import os
 import tempfile
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +24,8 @@ def diagnose_generation_report(
 ) -> dict[str, Any]:
     """Audit a benchmark result for output pathologies and summarize task slices.
 
-    Exact match and token F1 are reported as reference-overlap metrics only;
-    they are not treated as proof of factuality, reasoning, or safety.
+    Exact match and token F1 are reference-overlap metrics only, not proof
+    of factuality, reasoning, or safety.
     """
     for value, name in (
         (max_empty_fraction, "max_empty_fraction"),
@@ -45,10 +45,10 @@ def diagnose_generation_report(
     task_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
-            raise ValueError(f"results[{index}] must be an object")
+            raise TypeError(f"results[{index}] must be an object")
         generated = row.get("generated")
         if not isinstance(generated, str):
-            raise ValueError(f"results[{index}].generated must be text")
+            raise TypeError(f"results[{index}].generated must be text")
         stripped = generated.strip()
         tokens = stripped.casefold().split()
         empty += int(not stripped)
@@ -79,10 +79,16 @@ def diagnose_generation_report(
 
     by_task = {}
     for task, items in sorted(task_rows.items()):
-        task_f1 = [_finite_number(item["token_f1"], "task token_f1") for item in items if "token_f1" in item]
+        task_f1 = [
+            _finite_number(item["token_f1"], "task token_f1")
+            for item in items
+            if "token_f1" in item
+        ]
         by_task[task] = {
             "examples": len(items),
-            "exact_match_accuracy": sum(bool(item.get("exact_match", False)) for item in items) / len(items),
+            "exact_match_accuracy": sum(
+                bool(item.get("exact_match", False)) for item in items
+            ) / len(items),
             "mean_token_f1": sum(task_f1) / len(task_f1) if task_f1 else None,
         }
 
@@ -145,8 +151,12 @@ def write_diagnostics_report(report: dict[str, Any], path: str | Path) -> Path:
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=destination.parent,
-            prefix=destination.name + ".", suffix=".tmp", delete=False,
+            "w",
+            encoding="utf-8",
+            dir=destination.parent,
+            prefix=destination.name + ".",
+            suffix=".tmp",
+            delete=False,
         ) as stream:
             temporary = stream.name
             json.dump(report, stream, ensure_ascii=False, indent=2, allow_nan=False)
