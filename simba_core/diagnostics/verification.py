@@ -15,7 +15,6 @@ import tempfile
 import typing
 from pathlib import Path
 
-
 _FAILURE_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$", re.MULTILINE)
 _TRACE_FRAME = re.compile(r"^>\s+(.+?\.py):(\d+)(?:\s+in\s+(.+))?$", re.MULTILINE)
 _ERROR_LINE = re.compile(r"^E\s+([A-Za-z_][\w.]*(?:Error|Exception|Failure|Warning)):\s*(.*)$", re.MULTILINE)
