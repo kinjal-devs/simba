@@ -108,3 +108,7 @@ def test_tokenizer_round_trip_and_invalid_loader_arguments(tmp_path) -> None:
         build_data_loaders(tokenized, batch_size=0)
     with pytest.raises(TypeError, match="seed"):
         build_data_loaders(tokenized, batch_size=2, seed=True)
+    with pytest.raises(ValueError, match="positive integer"):
+        build_data_loaders(tokenized, batch_size=True)
+    with pytest.raises(ValueError, match="stride"):
+        build_tokenized_splits(make_splits(), tokenizer, block_size=8, stride=0)
