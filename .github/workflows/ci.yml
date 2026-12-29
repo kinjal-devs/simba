@@ -25,7 +25,7 @@ jobs:
       - name: Run tests
         run: python -m pytest
       - name: Check formatting and lint
-        run: ruff check --fix . && git diff -- .
+        run: ruff check .
 
   training-and-native-parity:
     name: PyTorch tests and Python-C++ parity
@@ -46,7 +46,7 @@ jobs:
       - name: Compare C++ logits with PyTorch reference
         run: python tests/native_parity.py build/simba-logits build/tiny.simba
       - name: Check lint
-        run: ruff check --fix . && git diff -- .
+        run: ruff check .
 
   cpp:
     name: C++ build and test
