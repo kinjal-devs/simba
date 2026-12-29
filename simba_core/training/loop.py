@@ -9,7 +9,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from simba_core.model import SIMBATransformer
-from simba_core.training.checkpoint import save_checkpoint
+from simba_core.training.checkpoint import load_checkpoint, save_checkpoint
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,7 @@ def train_model(
     *,
     config: TrainingConfig | None = None,
     checkpoint_path: str | Path | None = None,
+    resume_from: str | Path | None = None,
  ) -> list[dict[str, float | int | None]]:
     settings = config or TrainingConfig()
     torch.manual_seed(settings.seed)
@@ -88,9 +89,21 @@ def train_model(
         lr=settings.learning_rate,
         weight_decay=settings.weight_decay,
     )
-    history: list[dict[str, float | int | None]] = []
+    start_epoch = 0
     step = 0
-    for epoch in range(1, settings.epochs + 1):
+    if resume_from is not None:
+        restored, payload = load_checkpoint(resume_from, map_location=device)
+        if restored.config != model.config:
+            raise ValueError("resume checkpoint model configuration does not match")
+        model.load_state_dict(restored.state_dict(), strict=True)
+        optimizer_state = payload.get("optimizer_state")
+        if not isinstance(optimizer_state, dict):
+            raise ValueError("resume checkpoint does not contain optimizer state")
+        optimizer.load_state_dict(optimizer_state)
+        start_epoch = int(payload.get("epoch", 0))
+        step = int(payload.get("step", 0))
+    history: list[dict[str, float | int | None]] = []
+    for epoch in range(start_epoch + 1, settings.epochs + 1):
         model.train()
         batch_losses: list[float] = []
         for batch in train_loader:
