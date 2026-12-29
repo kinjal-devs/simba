@@ -31,7 +31,7 @@ def _module_name(path: Path, root: Path) -> str:
     return ".".join(parts)
 
 
-def _test_imports(path: Path) -> set[str]:
+def _test_imports(path: Path, known_modules: set[str]) -> set[str]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, SyntaxError):
@@ -42,6 +42,10 @@ def _test_imports(path: Path) -> set[str]:
             imports.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module)
+            for alias in node.names:
+                candidate = f"{node.module}.{alias.name}"
+                if candidate in known_modules:
+                    imports.add(candidate)
     return imports
 
 
@@ -86,8 +90,9 @@ def analyze_test_gaps(root: str | Path) -> dict[str, Any]:
     """Report heuristic test gaps; never execute or modify project code."""
     base = Path(root).resolve()
     sources, tests = _python_files(base)
+    known_modules = {_module_name(path, base) for path in sources}
     test_data = [
-        (path, _test_imports(path), _test_names(path))
+        (path, _test_imports(path, known_modules), _test_names(path))
         for path in tests
     ]
     gaps: list[dict[str, Any]] = []
@@ -101,6 +106,10 @@ def analyze_test_gaps(root: str | Path) -> dict[str, Any]:
         if not module:
             continue
         modules_analyzed += 1
+        try:
+            ast.parse(source.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, SyntaxError):
+            continue
         stem = source.stem
         related = [
             (path, names)
