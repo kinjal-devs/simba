@@ -104,7 +104,7 @@ def measure_coverage_in_temporary_workspace(
             "coverage",
             "json",
             f"--data-file={data_file}",
-            f"--output={json_file}",
+            f"--outfile={json_file}",
             "--pretty-print",
         ]
         try:
