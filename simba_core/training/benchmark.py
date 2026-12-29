@@ -1,4 +1,4 @@
-"""Deterministic text-generation benchmark runner for SIMBA checkpoints."""
+""""Deterministic text-generation benchmark runner for SIMBA checkpoints."""
 from __future__ import annotations
 
 import json
@@ -47,10 +47,13 @@ def load_benchmark(path: str | Path) -> list[dict[str, str]]:
             raise ValueError(f"line {line_number}: prompt must be non-empty text")
         if not isinstance(reference, str) or not reference.strip():
             raise ValueError(f"line {line_number}: reference/expected must be non-empty text")
-        task = item.get("task", "unspecified")
-        if not isinstance(task, str) or not task.strip():
-            raise ValueError(f"line {line_number}: task must be non-empty text")
-        examples.append({"prompt": prompt.strip(), "reference": reference.strip(), "task": task.strip()})
+        example = {"prompt": prompt.strip(), "reference": reference.strip()}
+        if "task" in item:
+            task = item["task"]
+            if not isinstance(task, str) or not task.strip():
+                raise ValueError(f"line {line_number}: task must be non-empty text")
+            example["task"] = task.strip()
+        examples.append(example)
     if not examples:
         raise ValueError("benchmark file contains no examples")
     return examples
@@ -104,3 +107,5 @@ def run_benchmark(
         "device": device,
         "results": rows,
     }
+}
+"
