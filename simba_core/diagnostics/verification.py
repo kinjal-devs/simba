@@ -92,7 +92,7 @@ def verify_in_temporary_workspace(
                 "stdout": exc.stdout or "", "stderr": exc.stderr or "",
                 "failures": [],
             }
-        combined = completed.stdout + "\\n" + completed.stderr
+        combined = completed.stdout + "\n" + completed.stderr
         return {
             "status": "passed" if completed.returncode == 0 else "failed",
             "returncode": completed.returncode,
