@@ -9,7 +9,7 @@ The verifier is deliberately conservative. It does **not** claim to solve unrest
 ## Pipeline
 
 1. Collect evidence records from an approved local source.
-2. Give Qwen the question and evidence, asking for JSON claims.
+2. Use `build_candidate_prompt(question, evidence_blocks)` to produce the system and user messages for Qwen's JSON claim output.
 3. Pass the raw JSON and the same evidence records to `verify_response`.
 4. Display only the verifier's returned answer and status. Never display the model's raw answer as a verified fact.
 5. Preserve rejected claims and reason codes for diagnostics.
@@ -89,6 +89,17 @@ Missing facts mean unknown. Do not encode “not known” as a positive or negat
 The model's free-form `answer` is never copied into the final answer. The verifier constructs the answer from canonical verified statements. The caller should render `verified_claims` and `rejected_claims` explicitly when the status is partial.
 
 ## Usage
+
+Build the model messages with the standard-library prompt helper:
+
+```python
+from simba_core.verification import build_candidate_prompt
+
+messages = build_candidate_prompt("What is SIMBA's first test model?", evidence_blocks)
+# Send messages["system"] and messages["user"] to the local model adapter.
+```
+
+Then verify the raw model output:
 
 ```python
 import json
