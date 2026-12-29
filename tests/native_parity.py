@@ -147,7 +147,9 @@ def main() -> None:
             reference_ids.append(next_id)
             if next_id == 2:
                 break
-    expected_text = sanitize_utf8(tokenizer.decode_bytes(reference_ids))
+    # Runtime output is the retained sliding window plus the final generated token.
+    expected_window = reference_ids[-(config.context_length + 1) :]
+    expected_text = sanitize_utf8(tokenizer.decode_bytes(expected_window))
     generated_result = subprocess.run(
         [str(generator_executable), str(artifact), "SIMBA", "40"],
         check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
