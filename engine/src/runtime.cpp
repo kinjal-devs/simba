@@ -474,7 +474,11 @@ bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_t
 }
 
 std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_tokens) const {
-    std::string output;
+    auto ids = encode(prompt);
+    if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
+    if (max_new_tokens > 0 && ids.size() > config_.context_length)
+        ids.erase(ids.begin(), ids.end() - config_.context_length);
+    std::string output = utf8_replace_invalid(decode(ids));
     generate_stream(prompt, max_new_tokens, [&output](const std::string& chunk) {
         output += chunk;
         return true;
