@@ -1,0 +1,86 @@
+# M8 — Intelligence and capability evidence workflow
+
+M8 adds a conservative corpus filter and generation diagnostics around the existing M6/M7 training and benchmark workflows. It does not claim that passing diagnostics makes a model intelligent or safe.
+
+## 1. Filter corpus records
+
+Use the existing corpus preparation flow to load local TXT, JSON and JSONL records, then apply the M8 hygiene filter:
+
+```python
+from simba_core.training.corpus import load_documents
+from simba_core.training.corpus_quality import filter_documents
+
+documents, blank_count = load_documents(["data/corpus"])
+result = filter_documents(
+    documents,
+    min_characters=40,
+    max_characters=200_000,
+)
+print(result.report)
+for rejected in result.rejected:
+    print(rejected)
+```
+
+The filter rejects short or oversized records, Unicode replacement characters and unexpected control characters. It does not rewrite accepted text. It is not a PII, copyright, factuality or safety detector. Keep source permissions and provenance records separately.
+
+## 2. Train with M6/M7
+
+Use the established tokenizer, split, pretraining, checkpoint-resume and fine-tuning commands documented in `m6-complete-workflow.md` and `m7-quality-workflow.md`. Keep validation data for development/model selection and test data for final reporting. Do not report a test score when the test split is empty.
+
+## 3. Benchmark generation
+
+Prepare UTF-8 JSONL with independent prompts and reference answers:
+
+```json
+{"prompt":"What does a tokenizer do?","reference":"A tokenizer converts text into token IDs."}
+{"prompt":"What is a training checkpoint?","reference":"A saved model and training state used to resume or evaluate training."}
+```
+
+Run the existing benchmark:
+
+```sh
+python -m simba_core.training.benchmark_cli build/model.pt data/benchmark.jsonl --tokenizer build/tokenizer.json --max-new-tokens 48 --output build/m8-benchmark.json
+```
+
+## 4. Diagnose generated output
+
+```sh
+python -m simba_core.training.intelligence_cli build/m8-benchmark.json --output build/m8-diagnostics.json
+```
+
+The diagnostics report measures empty outputs, replacement characters, repeated-token ratio, exact match and token F1, with optional per-task summaries when benchmark rows contain a `task` field. Thresholds can be configured:
+
+```sh
+python -m simba_core.training.intelligence_cli build/m8-benchmark.json --max-empty-fraction 0.05 --max-repetition-ratio 0.70
+```
+
+The CLI returns exit code 1 when configured diagnostic checks fail and 2 for malformed input or I/O errors. A pass means only that those checks passed; reference overlap is not a reliable measure of factuality or reasoning.
+
+## 5. Compare experiments
+
+Use the API to compare two benchmark reports on the same metric:
+
+```python
+from simba_core.training.intelligence import compare_benchmark_reports
+
+comparison = compare_benchmark_reports(
+    baseline_report,
+    candidate_report,
+    metric="mean_token_f1",
+)
+print(comparison)
+```
+
+Compare models on the same prompts, references, decoding settings and tokenizer-compatible evaluation setup. Keep the test set out of checkpoint selection.
+
+## 6. M8 acceptance
+
+- Corpus filtering is deterministic and emits rejection reasons.
+- Benchmark diagnostics reject malformed reports and expose output pathologies.
+- Baseline/candidate comparison reports an explicit metric delta.
+- Python tests, Ruff, native build and CTest pass.
+- A meaningful capability claim requires a sufficiently large, independently sourced held-out evaluation set and review of individual outputs.
+
+## Resource policy
+
+The M8 additions use the existing local Python stack and standard library. No paid APIs, hosted inference or cloud compute are required. On low-memory devices, use small batches and short generation limits.
