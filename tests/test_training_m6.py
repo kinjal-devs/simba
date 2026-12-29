@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import json
+import random
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
+from simba_core.export.binary import MAGIC, export_checkpoint
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.tokenizer import Tokenizer
+from simba_core.training.checkpoint import load_checkpoint, restore_rng_state, save_checkpoint
 from simba_core.training.data import TokenBlockDataset
+from simba_core.training.loop import TrainingConfig, train_model
 from simba_core.training.m6 import InstructionDataset, evaluate_model, write_evaluation_report
 
 
@@ -58,3 +62,51 @@ def test_instruction_dataset_rejects_empty_and_oversized_response():
         InstructionDataset([{"instruction": "", "response": "x"}], tokenizer, 8)
     with pytest.raises(ValueError, match="exceeds block_size"):
         InstructionDataset([{"prompt": "x", "response": "long response"}], tokenizer, 4)
+
+
+def test_checkpoint_restores_python_and_torch_rng(tmp_path):
+    model = tiny_model()
+    torch.manual_seed(17)
+    random.seed(17)
+    path = tmp_path / "rng.pt"
+    save_checkpoint(path, model)
+    expected_torch = torch.rand(3)
+    expected_python = random.random()
+    _, payload = load_checkpoint(path)
+    torch.manual_seed(99)
+    random.seed(99)
+    restore_rng_state(payload)
+    torch.testing.assert_close(torch.rand(3), expected_torch)
+    assert random.random() == expected_python
+
+
+def test_checkpoint_write_failure_preserves_previous_file(tmp_path, monkeypatch):
+    model = tiny_model()
+    path = tmp_path / "stable.pt"
+    path.write_bytes(b"previous checkpoint")
+
+    def fail_save(*args, **kwargs):
+        raise OSError("simulated interrupted write")
+
+    monkeypatch.setattr(torch, "save", fail_save)
+    with pytest.raises(OSError, match="interrupted"):
+        save_checkpoint(path, model)
+    assert path.read_bytes() == b"previous checkpoint"
+    assert not path.with_name(path.name + ".tmp").exists()
+
+
+def test_trained_checkpoint_exports_to_native_simba_format(tmp_path):
+    model = tiny_model()
+    dataset = TokenBlockDataset(list(range(4, 36)), block_size=8)
+    checkpoint = tmp_path / "trained.pt"
+    tokenizer_path = tmp_path / "tokenizer.json"
+    artifact = tmp_path / "trained.simba"
+    train_model(
+        model,
+        dataset,
+        config=TrainingConfig(epochs=1, batch_size=2, seed=3),
+        checkpoint_path=checkpoint,
+    )
+    Tokenizer().save(tokenizer_path)
+    export_checkpoint(checkpoint, tokenizer_path, artifact)
+    assert artifact.read_bytes().startswith(MAGIC)
