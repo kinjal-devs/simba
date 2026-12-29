@@ -54,9 +54,26 @@ def test_registry_rejects_outside_path(tmp_path):
         raise AssertionError("outside path accepted")
 
 
-def test_platform_health_is_read_only_and_reports_no_network(tmp_path):
+def test_platform_runtime_composes_local_components(tmp_path):
+    runtime = PlatformRuntime(tmp_path / "data", "user-1")
+    assert runtime.namespace == "user-1"
+    assert {item["name"] for item in runtime.tools.describe()} == {"calculator", "unit_converter"}
+    assert runtime.tools.invoke("calculator", {"expression": "7 + 4"})["result"] == 11
+    assert runtime.knowledge.add_document("source-a", "SIMBA uses local retrieval.") == 1
+    results = runtime.knowledge.search("local retrieval")
+    assert results[0]["citation"] == "source-a#chunk-0"
+    assert runtime.multimodal.adapter_count == 0
+
+
+def test_platform_health_is_read_only_and_reports_components(tmp_path):
     runtime = PlatformRuntime(tmp_path / "data", "user-1")
     report = runtime.health()
     assert report["checks_are_read_only"] is True
     assert report["network_access_required"] is False
+    assert report["components"] == {
+        "memory": "ready",
+        "knowledge": "ready",
+        "tools": 2,
+        "multimodal_adapters": 0,
+    }
     assert report["status"] == "ok"
