@@ -18,12 +18,7 @@ class ModelConfig:
 
     def __post_init__(self) -> None:
         dimensions = (
-            "vocab_size",
-            "context_length",
-            "d_model",
-            "n_layers",
-            "n_heads",
-            "n_kv_heads",
+            "vocab_size", "context_length", "d_model", "n_layers", "n_heads", "n_kv_heads"
         )
         for name in dimensions:
             if getattr(self, name) <= 0:
