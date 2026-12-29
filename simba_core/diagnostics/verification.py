@@ -1,12 +1,13 @@
-"""Run tests in a disposable workspace copy.
+"""Run tests in a disposable workspace copy and extract actionable failures.
 
-This is workspace isolation, not a security sandbox: subprocesses retain the
+This is workspace isolation, not a security sandbox. Test subprocesses retain the
 current user's OS permissions and may access the network. Use only trusted code.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,10 +16,50 @@ from pathlib import Path
 from typing import Any
 
 
+_FAILURE_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$", re.MULTILINE)
+_TRACE_FRAME = re.compile(r"^>\s+(.+?\.py):(\d+)(?:\s+in\s+(.+))?$", re.MULTILINE)
+_ERROR_LINE = re.compile(r"^E\s+([A-Za-z_][\w.]*(?:Error|Exception|Failure|Warning)):\s*(.*)$", re.MULTILINE)
+
+
+def _extract_failures(output: str, workspace: Path) -> list[dict[str, Any]]:
+    """Extract test id, last project frame and observed exception from pytest output."""
+    marker = " FAILURES "
+    if marker not in output:
+        return []
+    section = output.split(marker, 1)[1].split(" short test summary info ", 1)[0]
+    failures: list[dict[str, Any]] = []
+    starts = list(_FAILURE_HEADER.finditer(section))
+    for index, match in enumerate(starts):
+        block_end = starts[index + 1].start() if index + 1 < len(starts) else len(section)
+        block = section[match.end():block_end]
+        frames = list(_TRACE_FRAME.finditer(block))
+        frame = frames[-1] if frames else None
+        error_lines = list(_ERROR_LINE.finditer(block))
+        error = error_lines[-1] if error_lines else None
+        location = None
+        if frame:
+            frame_path = Path(frame.group(1))
+            try:
+                location = str(frame_path.resolve().relative_to(workspace.resolve()))
+            except (OSError, ValueError):
+                location = frame.group(1)
+        failures.append({
+            "test": match.group(1).strip(),
+            "file": location,
+            "line": int(frame.group(2)) if frame else None,
+            "function": frame.group(3).strip() if frame and frame.group(3) else None,
+            "exception": error.group(1) if error else None,
+            "message": error.group(2).strip() if error else None,
+            "evidence": "Extracted from pytest's failure traceback; inspect the full output for surrounding context.",
+            "root_cause_status": "evidence_captured_needs_review",
+        })
+    return failures
+
+
 def verify_in_temporary_workspace(
     root: str | Path, *, timeout_seconds: int = 300
 ) -> dict[str, Any]:
-    """Copy source/tests/config into a temp directory and run pytest there."""
+    """Copy source/tests/config to temp and run pytest; return structured failure locations."""
     base = Path(root).resolve()
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
@@ -49,11 +90,14 @@ def verify_in_temporary_workspace(
             return {
                 "status": "timeout", "timeout_seconds": timeout_seconds,
                 "stdout": exc.stdout or "", "stderr": exc.stderr or "",
+                "failures": [],
             }
+        combined = completed.stdout + "\\n" + completed.stderr
         return {
             "status": "passed" if completed.returncode == 0 else "failed",
             "returncode": completed.returncode,
             "stdout": completed.stdout[-12000:],
             "stderr": completed.stderr[-12000:],
+            "failures": _extract_failures(combined, workspace),
             "workspace_discarded": True,
         }
