@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+import typing
 
 
 _FAILURE_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$", re.MULTILINE)
@@ -21,13 +21,13 @@ _TRACE_FRAME = re.compile(r"^>\s+(.+?\.py):(\d+)(?:\s+in\s+(.+))?$", re.MULTILIN
 _ERROR_LINE = re.compile(r"^E\s+([A-Za-z_][\w.]*(?:Error|Exception|Failure|Warning)):\s*(.*)$", re.MULTILINE)
 
 
-def _extract_failures(output: str, workspace: Path) -> list[dict[str, Any]]:
+def _extract_failures(output: str, workspace: Path) -> list[dict[str, typing.Any]]:
     """Extract test id, last project frame and observed exception from pytest output."""
     marker = " FAILURES "
     if marker not in output:
         return []
     section = output.split(marker, 1)[1].split(" short test summary info ", 1)[0]
-    failures: list[dict[str, Any]] = []
+    failures: list[dict[str, typing.Any]] = []
     starts = list(_FAILURE_HEADER.finditer(section))
     for index, match in enumerate(starts):
         block_end = starts[index + 1].start() if index + 1 < len(starts) else len(section)
@@ -40,7 +40,7 @@ def _extract_failures(output: str, workspace: Path) -> list[dict[str, Any]]:
         if frame:
             frame_path = Path(frame.group(1))
             try:
-                location = str(frame_path.resolve().relative_to(workspace.resolve()))
+                location = frame_path.resolve().relative_to(workspace.resolve()).as_posix()
             except (OSError, ValueError):
                 location = frame.group(1)
         failures.append({
@@ -82,7 +82,7 @@ def verify_in_temporary_workspace(
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         try:
             completed = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q"],
+                [sys.executable, "-m", "pytest", "-q", "--tb=long"],
                 cwd=workspace, env=env, capture_output=True, text=True,
                 timeout=timeout_seconds, check=False,
             )
