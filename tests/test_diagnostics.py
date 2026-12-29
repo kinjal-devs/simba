@@ -39,6 +39,7 @@ def test_inspector_reports_exact_syntax_error_location(tmp_path) -> None:
 def test_inspector_reports_missing_local_module(tmp_path) -> None:
     package = tmp_path / "sample_pkg"
     package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
     source = package / "app.py"
     source.write_text("from .missing_module import run\n", encoding="utf-8")
     report = inspect_project(tmp_path)
@@ -233,7 +234,6 @@ def test_dynamic_coverage_measures_lines_and_branches_in_temporary_workspace(tmp
 
     package = tmp_path / "simba_core"
     package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "sample.py").write_text(
         "def classify(value):\n"
         "    if value > 0:\n"
