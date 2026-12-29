@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         benchmark = json.loads(args.benchmark.read_text(encoding="utf-8"))
         if not isinstance(benchmark, dict):
-            raise ValueError("benchmark root must be a JSON object")
+            raise TypeError("benchmark root must be a JSON object")
         report = diagnose_generation_report(
             benchmark,
             max_empty_fraction=args.max_empty_fraction,
