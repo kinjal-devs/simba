@@ -11,6 +11,7 @@ from simba_core.training.corpus import (
 from simba_core.training.data import TokenBlockDataset
 from simba_core.training.generation import generate_tokens
 from simba_core.training.loop import TrainingConfig, train_model, train_one_step
+from simba_core.training.m6 import InstructionDataset, evaluate_checkpoint, evaluate_model, write_evaluation_report
 from simba_core.training.pipeline import (
     TokenizedSplits,
     TrainingDataLoaders,
@@ -23,6 +24,7 @@ from simba_core.training.pipeline import (
 __all__ = [
     "DatasetSplits",
     "Document",
+    "InstructionDataset",
     "TokenBlockDataset",
     "TokenizedSplits",
     "TrainingConfig",
@@ -30,6 +32,8 @@ __all__ = [
     "build_data_loaders",
     "build_manifest",
     "build_tokenized_splits",
+    "evaluate_checkpoint",
+    "evaluate_model",
     "generate_tokens",
     "load_documents",
     "save_tokenizer",
@@ -37,5 +41,6 @@ __all__ = [
     "train_model",
     "train_one_step",
     "train_tokenizer",
+    "write_evaluation_report",
     "write_manifest",
 ]
