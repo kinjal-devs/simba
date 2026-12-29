@@ -2,7 +2,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from simba_core.model import ModelConfig, SIMBATransformer
+from simba_core.model import ModelConfig, SIMBATransformer  # noqa: E402
 
 
 def tiny_model() -> SIMBATransformer:
