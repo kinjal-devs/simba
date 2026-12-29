@@ -2,14 +2,14 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from simba_core.model import ModelConfig, SIMBATransformer  # noqa: E402
-from simba_core.training import (  # noqa: E402
+from simba_core.model import ModelConfig, SIMBATransformer
+from simba_core.training import (
     TokenBlockDataset,
     TrainingConfig,
     train_model,
     train_one_step,
 )
-from simba_core.training.checkpoint import load_checkpoint  # noqa: E402
+from simba_core.training.checkpoint import load_checkpoint
 
 
 def tiny_model() -> SIMBATransformer:
