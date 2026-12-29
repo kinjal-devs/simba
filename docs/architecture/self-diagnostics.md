@@ -64,3 +64,10 @@ Run `simba-diagnose --investigate` to add an evidence-based investigation sectio
 The investigator uses deterministic rules for known static findings, reads the existing finding-code history to identify recurrence, and classifies test failure mechanisms. It records evidence, confidence, a recommended next step and an explicit status. For example, a parser-reported syntax error is a detected cause; an assertion mismatch is only a failure mechanism because the implementation, expectation or fixture data could be wrong.
 
 The investigator is read-only. It does not execute tests, inspect arbitrary files beyond the supplied report/history, call external services, edit source, install packages or generate patches. Its conclusions are limited to evidence already present in the report and local history. A traceback frame is not automatically treated as the upstream root cause.
+
+
+## Test Gap Analysis (schema v1)
+
+Run `simba-diagnose --test-gaps` to add a `test_gap_analysis` section to the JSON report. It scans Python source and test ASTs without importing or executing project modules. It identifies modules with no matching test import/filename and public functions or methods without a directly named `test_<name>` test in a related file.
+
+These are intentionally low-confidence candidates. Indirect tests, parameterized tests, fixtures, generated tests and behavior covered under different names can be missed by the heuristic. It does not calculate line or branch coverage. Use a dynamic coverage tool for measured coverage and review every candidate before treating it as a real gap. The analyzer is read-only and never creates tests or edits source.
