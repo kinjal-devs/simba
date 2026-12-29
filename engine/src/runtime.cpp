@@ -442,8 +442,11 @@ bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_t
             std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
         ids.push_back(best);
         if (best == 2) break;
-        if (best >= 4 && best < token_bytes_.size())
+        if (best == 3) {
+            pending.append("\\xEF\\xBF\\xBD", 3);
+        } else if (best >= 4 && best < token_bytes_.size()) {
             pending.append(reinterpret_cast<const char*>(token_bytes_[best].data()), token_bytes_[best].size());
+        }
         const std::size_t complete = utf8_complete_prefix(pending);
         if (complete > emitted) {
             const std::string chunk = utf8_replace_invalid(pending.substr(emitted, complete - emitted));
