@@ -2,7 +2,7 @@
 
 SIMBA is an independent, zero-budget software project to build and understand a language-model stack: tokenizer, trainable transformer, model format, native inference engine, and application/API layer.
 
-> **Status:** M0 foundation and M1 reference tokenizer are implemented. No transformer has been trained, and no model format or inference engine is implemented yet.
+> **Status:** M0 foundation, M1 reference tokenizer, and M2 reference Transformer/training implementation are committed. M1 has passed local tests and lint. M2 local and CI verification is pending; no useful general-purpose model has been trained.
 
 ## Project principles
 
@@ -40,7 +40,18 @@ SIMBA is an independent, zero-budget software project to build and understand a 
 - `simba-tokenizer-train` command-line entry point
 - Unit tests for Unicode, round trips, deterministic training, persistence and invalid input
 
-M1 is a reference implementation. It has not yet been benchmarked on large corpora or ported to C++.
+M1 passed local verification: 11 tests, Ruff lint, and a sample tokenizer-training run (295 vocabulary tokens, 35 learned merges). It has not yet been benchmarked on large corpora or ported to C++.
+
+### M2 — Transformer and training
+
+- Configurable decoder-only Transformer with RoPE, RMSNorm, causal GQA/MHA and SwiGLU
+- Next-token token-window dataset using the M1 tokenizer IDs
+- PyTorch training loop with AdamW, gradient clipping and optional validation loss
+- Versioned model checkpoint save/load, including optimizer state and resume support
+- `simba-train` CPU-capable command-line entry point
+- Tests for causal behavior, loss, parameter updates, and checkpoint save/resume
+
+M2 code is committed; local and GitHub Actions verification is pending. A tiny training run validates plumbing only, not model quality.
 
 ## Build and test
 
@@ -49,7 +60,13 @@ Requires Python 3.10 or newer.
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
-ruff check .
+python -m ruff check .
+```
+
+For Transformer training, install the optional PyTorch dependency:
+
+```bash
+python -m pip install -e ".[dev,train]"
 ```
 
 ### Train a tokenizer
@@ -61,6 +78,16 @@ simba-tokenizer-train ./data/processed --output ./artifacts/simba_tokenizer.json
 ```
 
 The command creates a JSON tokenizer file. The trainer starts with 260 fixed IDs (four special tokens and 256 byte tokens); learned merges are added until the vocabulary target or minimum-frequency stopping condition is reached.
+
+### Train a tiny Transformer
+
+After creating the tokenizer artifact, run:
+
+```bash
+simba-train ./data/processed --tokenizer ./artifacts/simba_tokenizer.json --output ./artifacts/simba_checkpoint.pt --epochs 1 --block-size 64 --batch-size 2 --d-model 64 --layers 2 --heads 4 --device cpu
+```
+
+The corpus must contain at least `block_size + 1` training tokens. Start with small values on CPU. Larger models and longer training require hardware-specific benchmarking. The checkpoint is a PyTorch training artifact, not the future portable `.simba` inference format. To continue a run, pass `--resume-from ./artifacts/simba_checkpoint.pt` and set `--epochs` to the desired total epoch count.
 
 ### C++
 
@@ -74,4 +101,4 @@ ctest --test-dir build --output-on-failure
 
 ## Roadmap
 
-See [docs/architecture/overview.md](docs/architecture/overview.md) and [docs/architecture/tokenizer.md](docs/architecture/tokenizer.md). Work is added in small, independently tested components. Planned features are not considered implemented until their tests pass and their documentation is updated.
+See [docs/architecture/overview.md](docs/architecture/overview.md), [docs/architecture/tokenizer.md](docs/architecture/tokenizer.md), and [docs/architecture/transformer-training.md](docs/architecture/transformer-training.md). Work is added in small, independently tested components. Planned features are not considered implemented until their tests pass and their documentation is updated.
