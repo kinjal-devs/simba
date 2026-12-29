@@ -210,5 +210,5 @@ def write_report(report: dict[str, Any], destination: str | Path) -> Path:
     """Write a JSON report to the caller-selected destination."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return path
