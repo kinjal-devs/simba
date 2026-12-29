@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("corpus", type=Path, help="directory containing UTF-8 .txt files")
     parser.add_argument("--tokenizer", type=Path, required=True, help="M1 tokenizer JSON file")
     parser.add_argument("--output", type=Path, default=Path("artifacts/simba_checkpoint.pt"))
+    parser.add_argument("--best-checkpoint", type=Path, help="save the lowest validation-loss checkpoint")
     parser.add_argument("--resume-from", type=Path, help="resume from a training checkpoint")
     parser.add_argument("--epochs", type=int, default=1, help="total target epoch count")
     parser.add_argument("--block-size", type=int, default=64)
@@ -84,6 +85,7 @@ def main() -> None:
         ),
         checkpoint_path=args.output,
         resume_from=args.resume_from,
+        best_checkpoint_path=args.best_checkpoint,
     )
     for row in history:
         print(
