@@ -6,6 +6,7 @@ torch = pytest.importorskip("torch")
 
 from torch.utils.data import DataLoader, TensorDataset
 
+from simba_core.training.loop import TrainingConfig
 from simba_core.training.optimization import EarlyStopping, seed_everything, train_accumulated_epoch
 
 
@@ -62,3 +63,21 @@ def test_gradient_accumulation_validates_settings():
     loader = DataLoader(TensorDataset(torch.ones(1, 1), torch.ones(1, 1)))
     with pytest.raises(ValueError):
         train_accumulated_epoch(model, loader, optimizer, accumulation_steps=0)
+
+
+
+def test_training_config_exposes_integrated_accumulation_and_early_stopping():
+    config = TrainingConfig(
+        gradient_accumulation_steps=4,
+        early_stopping_patience=3,
+        early_stopping_min_delta=0.001,
+    )
+    assert config.gradient_accumulation_steps == 4
+    assert config.early_stopping_patience == 3
+
+
+def test_training_config_rejects_invalid_accumulation_and_stopping():
+    with pytest.raises(ValueError):
+        TrainingConfig(gradient_accumulation_steps=0)
+    with pytest.raises(ValueError):
+        TrainingConfig(early_stopping_patience=0)
