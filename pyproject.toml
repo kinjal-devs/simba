@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simba-ai"
+version = "0.1.0"
+description = "An educational, locally runnable language-model stack."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "License not yet selected; see docs/architecture/overview.md" }
+authors = [{ name = "SIMBA contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8,<10",
+  "ruff>=0.6,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["simba_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
