@@ -35,7 +35,10 @@ def test_history_tracks_recurring_findings(tmp_path) -> None:
 def test_report_writer_creates_parent_directory(tmp_path) -> None:
     destination = tmp_path / "reports" / "latest.json"
     write_report({"ok": True}, destination)
-    assert json.loads(destination.read_text(encoding="utf-8")) == {"ok": True}
+    contents = destination.read_text(encoding="utf-8")
+    assert contents.endswith("\n")
+    assert not contents.endswith(r"\n")
+    assert json.loads(contents) == {"ok": True}
 
 
 def test_verifier_rejects_invalid_timeout(tmp_path) -> None:
