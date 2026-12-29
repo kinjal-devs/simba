@@ -42,9 +42,10 @@ class PlatformRuntime:
 
     def health(self, native_library: str | Path | None = None) -> dict[str, Any]:
         report = diagnose(self.data_dir, self.models, native_library)
+        database_checks = report["sqlite_databases"]
         report["components"] = {
-            "memory": "ready",
-            "knowledge": "ready",
+            "memory": "ready" if database_checks["memory"]["ok"] else "degraded",
+            "knowledge": "ready" if database_checks["knowledge"]["ok"] else "degraded",
             "tools": len(self.tools.describe()),
             "multimodal_adapters": self.multimodal.adapter_count,
         }
