@@ -443,7 +443,7 @@ bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_t
         ids.push_back(best);
         if (best == 2) break;
         if (best == 3) {
-            pending.append("\\xEF\\xBF\\xBD", 3);
+            pending.append("\xEF\xBF\xBD", 3);
         } else if (best >= 4 && best < token_bytes_.size()) {
             pending.append(reinterpret_cast<const char*>(token_bytes_[best].data()), token_bytes_[best].size());
         }
