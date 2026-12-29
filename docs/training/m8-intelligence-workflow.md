@@ -106,3 +106,56 @@ if validation_loss is not None and stopper.update(validation_loss):
 ```
 
 Use the same seed, dataset fingerprint, tokenizer and configuration when comparing runs. Save `stopper.state_dict()` in experiment metadata/checkpoints if the early-stopping decision must resume exactly. Gradient accumulation reduces per-step batch memory but does not reduce the model's parameter or optimizer-state memory.
+
+
+## 7. Dataset leakage and tokenizer coverage audit
+
+Prepare separate training and held-out evaluation folders. Run:
+
+```sh
+python -m simba_core.training.capability_cli \
+  --training-corpus data/train \
+  --evaluation-corpus data/test \
+  --tokenizer build/simba-m6-tokenizer.json \
+  --output build/m8-capability-audit.json
+```
+
+The audit reports exact normalized duplicates and shared word n-grams, plus UTF-8 bytes per token and exact tokenizer round-trip coverage. Lexical overlap is a warning signal, not proof of contamination; semantic paraphrases are not detected. Keep test data out of training and checkpoint selection.
+
+Add a `task` field to benchmark JSONL records to obtain separate summaries:
+
+```json
+{"task":"reasoning","prompt":"...","reference":"..."}
+{"task":"mathematics","prompt":"...","reference":"..."}
+{"task":"coding","prompt":"...","reference":"..."}
+{"task":"language","prompt":"...","reference":"..."}
+```
+
+Pass the benchmark report with `--benchmark-report` to the capability audit CLI. Use independently authored or appropriately licensed held-out examples. The scores remain reference-overlap metrics, not proof of reasoning or correctness.
+
+## 8. Integrated memory-conscious training
+
+The main `train_model` path now accepts gradient accumulation and early stopping, so pretraining and fine-tuning callers using this shared loop receive the same behavior:
+
+```sh
+python -m simba_core.training.cli data/seed \
+  --tokenizer build/simba-m6-tokenizer.json \
+  --gradient-accumulation-steps 4 \
+  --early-stopping-patience 3 \
+  --early-stopping-min-delta 0.001
+```
+
+Gradient accumulation reduces micro-batch memory pressure. Early stopping requires a non-empty validation dataset and is disabled by default. For a resumable early-stopping decision, preserve its state separately; the current checkpoint format does not persist the stopper state.
+
+## 9. Native inference performance smoke benchmark
+
+After building the native runtime, run:
+
+```sh
+python -m simba_core.training.native_benchmark_cli \
+  build/simba-generate build/m6-verification/simba-trained.simba \
+  "SIMBA is" --max-new-tokens 32 --repeats 3 \
+  --output build/m8-native-benchmark.json
+```
+
+This records process-level latency and basic output-health signals. Latency includes process startup and is not a portable tokens-per-second score. Review generated text manually and compare runs on the same device and artifact.
