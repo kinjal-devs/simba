@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("torch")
 
-from simba_core.training.benchmark import load_benchmark, _token_f1
+from simba_core.training.benchmark import _token_f1, load_benchmark
 
 
 def test_load_benchmark_jsonl(tmp_path):

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from simba_core.tokenizer import Tokenizer
-from simba_core.training.quality import sha256_file
 
 
 def create_release_bundle(
@@ -43,12 +42,12 @@ def create_release_bundle(
         entries["MODEL_CARD.md"] = card_path.read_bytes()
     else:
         entries["MODEL_CARD.md"] = (
-            "# SIMBA model card\n\n"
-            "This is a locally trained SIMBA reference model. Review evaluation.json, "
-            "dataset provenance and training configuration before use. Small-corpus "
-            "training is not evidence of general-purpose language competence. "
-            "No safety or factuality guarantee is implied.\n"
-        ).encode("utf-8")
+            b"# SIMBA model card\n\n"
+"            b"This is a locally trained SIMBA reference model. Review evaluation.json, "
+"            b"dataset provenance and training configuration before use. Small-corpus "
+"            b"training is not evidence of general-purpose language competence. "
+            b"No safety or factuality guarantee is implied.\n"
+        )
     manifest: dict[str, Any] = {
         "format": "simba-release",
         "version": 1,
