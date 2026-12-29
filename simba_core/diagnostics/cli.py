@@ -20,7 +20,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--report", default=".simba/diagnostics/latest.json")
     parser.add_argument("--history", default=".simba/diagnostics/history.json")
     parser.add_argument("--verify", action="store_true", help="Run pytest in a disposable copy")
-    parser.add_argument("--investigate", action="store_true", help="Explain findings and test failures")
+    parser.add_argument(
+        "--investigate", action="store_true", help="Explain findings and test failures"
+    )
     parser.add_argument("--test-gaps", action="store_true", help="Analyze likely missing tests")
     parser.add_argument(
         "--coverage", action="store_true", help="Measure dynamic line and branch coverage"
