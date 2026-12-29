@@ -101,6 +101,12 @@ python -m simba_core.server --model ./artifacts/model.simba --library ./build/li
 
 Open `http://127.0.0.1:8787` for the local browser client. See `docs/architecture/transport-client.md` for API and streaming details.
 
+Create an offline ZIP containing the model, native library, local server and browser client:
+
+```sh
+python -m simba_core.bundle --model ./artifacts/model.simba --library ./build/libsimba.so --output ./artifacts/simba-offline.zip
+```
+
 ## Native build
 
 Requires C++17 and CMake 3.20+:
