@@ -1,10 +1,12 @@
 """Namespaced, local SQLite memory with atomic writes and optional expiry."""
 from __future__ import annotations
+
 import json
 import sqlite3
 import time
 from pathlib import Path
 from typing import Any
+
 
 class MemoryStore:
     def __init__(self, database: str | Path, namespace: str) -> None:
@@ -36,13 +38,22 @@ class MemoryStore:
         now = time.time()
         expiry = now + ttl_seconds if ttl_seconds is not None else None
         with self._connect() as connection:
-            connection.execute("INSERT INTO memories VALUES (?, ?, ?, ?, ?) ON CONFLICT(namespace, key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at, expires_at=excluded.expires_at", (self.namespace, key, encoded, now, expiry))
+            connection.execute(
+                "INSERT INTO memories VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(namespace, key) DO UPDATE SET value_json=excluded.value_json, "
+                "updated_at=excluded.updated_at, expires_at=excluded.expires_at",
+                (self.namespace, key, encoded, now, expiry),
+            )
 
     def get(self, key: str, default: Any = None) -> Any:
         now = time.time()
         with self._connect() as connection:
-            row = connection.execute("SELECT value_json, expires_at FROM memories WHERE namespace=? AND key=?", (self.namespace, key)).fetchone()
-            if row is None: return default
+            row = connection.execute(
+                "SELECT value_json, expires_at FROM memories WHERE namespace=? AND key=?",
+                (self.namespace, key),
+            ).fetchone()
+            if row is None:
+                return default
             if row[1] is not None and row[1] <= now:
                 connection.execute("DELETE FROM memories WHERE namespace=? AND key=?", (self.namespace, key))
                 return default
@@ -50,14 +61,21 @@ class MemoryStore:
 
     def delete(self, key: str) -> bool:
         with self._connect() as connection:
-            cursor = connection.execute("DELETE FROM memories WHERE namespace=? AND key=?", (self.namespace, key))
+            cursor = connection.execute(
+                "DELETE FROM memories WHERE namespace=? AND key=?", (self.namespace, key)
+            )
             return cursor.rowcount > 0
 
     def list_keys(self) -> list[str]:
         now = time.time()
         with self._connect() as connection:
-            connection.execute("DELETE FROM memories WHERE namespace=? AND expires_at IS NOT NULL AND expires_at<=?", (self.namespace, now))
-            rows = connection.execute("SELECT key FROM memories WHERE namespace=? ORDER BY key", (self.namespace,)).fetchall()
+            connection.execute(
+                "DELETE FROM memories WHERE namespace=? AND expires_at IS NOT NULL AND expires_at<=?",
+                (self.namespace, now),
+            )
+            rows = connection.execute(
+                "SELECT key FROM memories WHERE namespace=? ORDER BY key", (self.namespace,)
+            ).fetchall()
             return [row[0] for row in rows]
 
     def clear(self) -> int:

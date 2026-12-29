@@ -1,9 +1,12 @@
 """Command-line read-only platform diagnostics."""
 from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
+
 from simba_core.platform.runtime import PlatformRuntime
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Inspect local SIMBA platform readiness.")
@@ -13,6 +16,9 @@ def main() -> None:
     args = parser.parse_args()
     report = PlatformRuntime(args.data_dir, args.namespace).health(args.native_library)
     print(json.dumps(report, indent=2, sort_keys=True))
-    if report["status"] != "ok": raise SystemExit(1)
+    if report["status"] != "ok":
+        raise SystemExit(1)
 
-if __name__ == "__main__": main()
+
+if __name__ == "__main__":
+    main()
