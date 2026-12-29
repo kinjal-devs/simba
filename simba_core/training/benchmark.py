@@ -107,4 +107,3 @@ def run_benchmark(
         "device": device,
         "results": rows,
     }
-}
