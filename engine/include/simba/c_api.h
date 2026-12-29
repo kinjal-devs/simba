@@ -22,7 +22,7 @@ typedef int (*simba_stream_callback)(const char* utf8, uint64_t length, void* us
 
 SIMBA_API simba_handle* simba_model_load(const char* model_path);
 SIMBA_API void simba_model_unload(simba_handle* handle);
-SIMBA_API char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_tokens);
+SIMBA_API char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_tokens, uint64_t* output_length);
 SIMBA_API int simba_generate_stream(simba_handle* handle, const char* prompt,
     uint32_t max_new_tokens, simba_stream_callback callback, void* user_data);
 SIMBA_API void simba_free_string(char* value);
