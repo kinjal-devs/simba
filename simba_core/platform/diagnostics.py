@@ -17,7 +17,7 @@ def _check_sqlite(path: Path) -> dict[str, Any]:
     try:
         with sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True) as connection:
             connection.execute("PRAGMA query_only=ON")
-            connection.execute("SELECT 1").fetchone()
+            connection.execute("SELECT name FROM sqlite_master LIMIT 1").fetchone()
     except sqlite3.Error:
         return {"ok": False, "error": "database_unreadable"}
     return {"ok": True}
