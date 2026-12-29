@@ -100,3 +100,16 @@ def test_platform_health_detects_unreadable_database(tmp_path):
         "error": "database_unreadable",
     }
     assert report["components"]["knowledge"] == "degraded"
+
+
+def test_platform_health_detects_corrupt_model_manifest(tmp_path):
+    runtime = PlatformRuntime(tmp_path / "data", "user-1")
+    runtime.models.manifest.write_text("[]", encoding="utf-8")
+
+    report = runtime.health()
+
+    assert report["status"] == "degraded"
+    assert report["model_registry"] == {
+        "ok": False,
+        "error": "registry_unreadable",
+    }
