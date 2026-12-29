@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from collections.abc import Sequence
 
 import torch
 from torch.utils.data import DataLoader
 
-from simba_core.tokenizer import BPETrainer, EOS_ID, BOS_ID, Tokenizer
+from simba_core.tokenizer import BOS_ID, EOS_ID, BPETrainer, Tokenizer
 from simba_core.training.corpus import DatasetSplits, Document
 from simba_core.training.data import TokenBlockDataset
 
