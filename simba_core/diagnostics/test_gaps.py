@@ -1,8 +1,9 @@
 """Heuristic, read-only test-gap analysis based on Python AST structure."""
 
-import ast
 from pathlib import Path
 from typing import Any
+
+import ast
 
 
 _EXCLUDED = {".git", ".venv", "venv", "__pycache__", ".tox", "build", "dist"}
