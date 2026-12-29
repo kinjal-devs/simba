@@ -159,3 +159,16 @@ python -m simba_core.training.native_benchmark_cli \
 ```
 
 This records process-level latency and basic output-health signals. Latency includes process startup and is not a portable tokens-per-second score. Review generated text manually and compare runs on the same device and artifact.
+
+
+The Transformer attention block also uses PyTorch scaled-dot-product attention with a causal mask, allowing PyTorch to select an optimized CPU/GPU kernel while preserving autoregressive masking. The implementation remains compatible with the existing model parameter layout and native export format.
+
+For instruction fine-tuning, keep a separate JSONL validation file and pass `--validation-instructions` when enabling early stopping:
+
+```sh
+python -m simba_core.training.finetune_cli build/pretrain.pt data/instructions-train.jsonl \
+  --validation-instructions data/instructions-validation.jsonl \
+  --tokenizer build/simba-m6-tokenizer.json \
+  --gradient-accumulation-steps 4 \
+  --early-stopping-patience 3
+```
