@@ -3,7 +3,12 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from simba_core.model import ModelConfig, SIMBATransformer  # noqa: E402
-from simba_core.training import TokenBlockDataset, TrainingConfig, train_model, train_one_step  # noqa: E402
+from simba_core.training import (  # noqa: E402
+    TokenBlockDataset,
+    TrainingConfig,
+    train_model,
+    train_one_step,
+)
 from simba_core.training.checkpoint import load_checkpoint  # noqa: E402
 
 
@@ -56,6 +61,27 @@ def test_training_and_checkpoint_round_trip(tmp_path) -> None:
         expected, _ = model(sample)
         actual, _ = restored(sample)
     torch.testing.assert_close(expected, actual)
+
+
+def test_training_can_resume_from_checkpoint(tmp_path) -> None:
+    dataset = TokenBlockDataset(list(range(1, 17)), block_size=4)
+    path = tmp_path / "resume.pt"
+    train_model(
+        tiny_model(),
+        dataset,
+        config=TrainingConfig(epochs=1, batch_size=2, seed=9),
+        checkpoint_path=path,
+    )
+    history = train_model(
+        tiny_model(),
+        dataset,
+        config=TrainingConfig(epochs=2, batch_size=2, seed=9),
+        checkpoint_path=path,
+        resume_from=path,
+    )
+    assert len(history) == 1
+    assert history[0]["epoch"] == 2
+    assert history[0]["step"] == 2 * ((len(dataset) + 1) // 2)
 
 
 def test_training_config_validation() -> None:
