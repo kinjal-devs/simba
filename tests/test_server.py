@@ -118,7 +118,13 @@ def test_server_rejects_oversized_request_body() -> None:
                 "Connection: close\r\n\r\n"
             )
             client.sendall(request.encode("ascii"))
-            response = client.recv(4096).decode("utf-8", errors="replace")
+            chunks = []
+            while True:
+                part = client.recv(4096)
+                if not part:
+                    break
+                chunks.append(part)
+            response = b"".join(chunks).decode("utf-8", errors="replace")
         assert "400" in response.splitlines()[0]
         assert "1 MiB" in response
     finally:
