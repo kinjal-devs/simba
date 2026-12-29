@@ -161,7 +161,7 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
             try:
                 readable, _, _ = select.select([self.connection], [], [], 0)
                 if readable:
-                    return self.connection.recv(1, socket.MSG_PEEK) != b\"\"
+                    return self.connection.recv(1, socket.MSG_PEEK) != b""
                 return True
             except OSError:
                 return False
@@ -235,7 +235,7 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                     prompt = _message_prompt(messages)
                 else:
                     prompt = payload.get("prompt", "")
-                if not isinstance(prompt, str) or "\\x00" in prompt:
+                if not isinstance(prompt, str) or "\x00" in prompt:
                     raise ValueError("prompt must be a string without NUL bytes")
                 max_tokens = int(payload.get("max_new_tokens", payload.get("max_tokens", 64)))
                 if max_tokens < 0 or max_tokens > 1024:
