@@ -393,9 +393,9 @@ std::vector<float> Runtime::logits_cached(const std::vector<std::uint32_t>& ids)
 std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_tokens) const {
     auto ids = encode(prompt);
     if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
+    if (max_new_tokens == 0) return utf8_replace_invalid(decode(ids));
     if (ids.size() > config_.context_length)
         ids.erase(ids.begin(), ids.end() - config_.context_length);
-    if (max_new_tokens == 0) return utf8_replace_invalid(decode(ids));
 
     std::vector<LayerKVCache> caches(config_.n_layers);
     std::vector<float> scores;
