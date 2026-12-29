@@ -6,7 +6,7 @@ def test_browser_client_sanitizes_non_displayable_control_characters() -> None:
         encoding="utf-8"
     )
     assert "function cleanDisplayText(value)" in html
-    assert r"\\u0000-\\u0008" in html
+    assert r"\u0000-\u0008" in html
     assert 'output.textContent+=cleanDisplayText(' in html
 
 
