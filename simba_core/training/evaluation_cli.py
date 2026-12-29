@@ -1,5 +1,6 @@
 """Evaluate a checkpoint on the deterministic validation or test split."""
 from __future__ import annotations
+
 import argparse
 from pathlib import Path
 
