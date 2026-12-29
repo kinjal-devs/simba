@@ -113,6 +113,35 @@ std::string utf8_replace_invalid(const std::string& input) {
 }
 
 
+std::size_t utf8_complete_prefix(const std::string& input) {
+    const auto* bytes = reinterpret_cast<const unsigned char*>(input.data());
+    std::size_t i = 0;
+    while (i < input.size()) {
+        const unsigned char lead = bytes[i];
+        if (lead <= 0x7F) { ++i; continue; }
+        std::size_t count = 0;
+        std::uint32_t codepoint = 0;
+        if (lead >= 0xC2 && lead <= 0xDF) { count = 2; codepoint = lead & 0x1F; }
+        else if (lead >= 0xE0 && lead <= 0xEF) { count = 3; codepoint = lead & 0x0F; }
+        else if (lead >= 0xF0 && lead <= 0xF4) { count = 4; codepoint = lead & 0x07; }
+        else { ++i; continue; }
+        if (i + count > input.size()) break;
+        std::size_t j = 1;
+        for (; j < count; ++j) {
+            const unsigned char next = bytes[i + j];
+            if ((next & 0xC0) != 0x80) break;
+            codepoint = (codepoint << 6) | (next & 0x3F);
+        }
+        if (j != count) { ++i; continue; }
+        const bool invalid = (count == 3 && codepoint < 0x800) ||
+            (count == 4 && codepoint < 0x10000) ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF) || codepoint > 0x10FFFF;
+        if (invalid) { ++i; continue; }
+        i += count;
+    }
+    return i;
+}
+
 struct LayerKVCache {
     std::vector<float> keys;
     std::vector<float> values;
@@ -388,6 +417,63 @@ std::vector<float> Runtime::logits_cached(const std::vector<std::uint32_t>& ids)
     for (std::size_t position = 0; position < ids.size(); ++position)
         scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
     return scores;
+}
+
+bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_tokens,
+    const std::function<bool(const std::string&)>& on_text,
+    const std::function<bool()>& should_stop) const {
+    auto ids = encode(prompt);
+    if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
+    if (ids.size() > config_.context_length)
+        ids.erase(ids.begin(), ids.end() - config_.context_length);
+
+    std::vector<LayerKVCache> caches(config_.n_layers);
+    std::vector<float> scores;
+    for (std::size_t position = 0; position < ids.size(); ++position) {
+        if (should_stop && should_stop()) return false;
+        scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+    }
+
+    std::string pending;
+    std::size_t emitted = 0;
+    for (std::uint32_t n = 0; n < max_new_tokens; ++n) {
+        if (should_stop && should_stop()) return false;
+        const auto best = static_cast<std::uint32_t>(
+            std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
+        ids.push_back(best);
+        if (best == 2) break;
+        if (best == 3) {
+            pending.append("\xEF\xBF\xBD", 3);
+        } else if (best >= 4 && best < token_bytes_.size()) {
+            pending.append(reinterpret_cast<const char*>(token_bytes_[best].data()), token_bytes_[best].size());
+        }
+        const std::size_t complete = utf8_complete_prefix(pending);
+        if (complete > emitted) {
+            const std::string chunk = utf8_replace_invalid(pending.substr(emitted, complete - emitted));
+            if (!chunk.empty() && on_text && !on_text(chunk)) return false;
+            emitted = complete;
+        }
+        if (n + 1 == max_new_tokens) break;
+
+        const std::size_t cached_tokens = caches.front().keys.size() /
+            (static_cast<std::size_t>(config_.n_kv_heads) *
+             (config_.d_model / config_.n_heads));
+        if (cached_tokens >= config_.context_length) {
+            ids.erase(ids.begin(), ids.end() - config_.context_length);
+            caches.assign(config_.n_layers, LayerKVCache{});
+            for (std::size_t position = 0; position < ids.size(); ++position) {
+                if (should_stop && should_stop()) return false;
+                scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+            }
+        } else {
+            scores = forward_cached_token(best, cached_tokens, config_, tensors_, caches);
+        }
+    }
+    if (emitted < pending.size()) {
+        const std::string tail = utf8_replace_invalid(pending.substr(emitted));
+        if (!tail.empty() && on_text && !on_text(tail)) return false;
+    }
+    return !(should_stop && should_stop());
 }
 
 std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_tokens) const {

@@ -5,6 +5,20 @@ project(simba LANGUAGES CXX)
 include(CTest)
 
 add_library(simba_engine STATIC engine/src/simba.cpp engine/src/runtime.cpp)
+set_target_properties(simba_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+add_library(simba_c_api SHARED engine/src/c_api.cpp)
+target_link_libraries(simba_c_api PRIVATE simba_engine)
+target_include_directories(simba_c_api PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>)
+target_compile_features(simba_c_api PUBLIC cxx_std_17)
+set_target_properties(simba_c_api PROPERTIES OUTPUT_NAME simba)
+
+if(ANDROID)
+    add_library(simba_jni SHARED android/src/main/cpp/simba_jni.cpp)
+    target_link_libraries(simba_jni PRIVATE simba_engine)
+    target_include_directories(simba_jni PRIVATE engine/include)
+    target_compile_features(simba_jni PRIVATE cxx_std_17)
+endif()
 target_include_directories(simba_engine PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>)
 target_compile_features(simba_engine PUBLIC cxx_std_17)
 

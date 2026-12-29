@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import subprocess
 import sys
 from pathlib import Path
@@ -170,10 +171,77 @@ def main() -> None:
             f"reference_ids={expected_ids[max(0, mismatch - 3):mismatch + 5]}, "
             f"native_text={generated!r}, reference_text={expected_text!r}"
         )
+    # Exercise the shared C ABI, one-shot allocation/free, streaming and cancellation.
+    shared_library = logits_executable.parent / "libsimba.so"
+    if not shared_library.is_file():
+        raise AssertionError(f"shared C ABI library is missing: {shared_library}")
+    if shared_library.is_file():
+        native = ctypes.CDLL(str(shared_library))
+        native.simba_model_load.argtypes = [ctypes.c_char_p]
+        native.simba_model_load.restype = ctypes.c_void_p
+        native.simba_model_unload.argtypes = [ctypes.c_void_p]
+        native.simba_generate.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint64)]
+        native.simba_generate.restype = ctypes.c_void_p
+        native.simba_free_string.argtypes = [ctypes.c_void_p]
+        native.simba_last_error.restype = ctypes.c_char_p
+        callback_type = ctypes.CFUNCTYPE(
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p
+        )
+        native.simba_generate_stream.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, callback_type, ctypes.c_void_p
+        ]
+        handle = native.simba_model_load(str(artifact).encode())
+        if not handle:
+            message = native.simba_last_error().decode("utf-8", errors="replace")
+            raise AssertionError(f"C ABI model load failed: {message}")
+        try:
+            output_length = ctypes.c_uint64()
+            pointer = native.simba_generate(handle, b"SIMBA", 8, ctypes.byref(output_length))
+            if not pointer:
+                raise AssertionError("C ABI one-shot generation returned null")
+            try:
+                c_text = ctypes.string_at(pointer, output_length.value).decode("utf-8")
+            finally:
+                native.simba_free_string(pointer)
+            cli_output = subprocess.run(
+                [str(generator_executable), str(artifact), "SIMBA", "8"],
+                check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
+            ).stdout.removesuffix("\n")
+            if c_text != cli_output:
+                raise AssertionError("C ABI one-shot generation differs from CLI output")
+
+            streamed_parts: list[str] = []
+            def receive(pointer, length, _user_data):
+                streamed_parts.append(ctypes.string_at(pointer, length).decode("utf-8"))
+                return 1
+
+            callback = callback_type(receive)
+            status = native.simba_generate_stream(handle, b"SIMBA", 8, callback, None)
+            if status != 0:
+                raise AssertionError("C ABI streaming generation did not complete")
+            if c_text[5:] != "".join(streamed_parts):
+                raise AssertionError("C ABI streamed text differs from one-shot output")
+
+            cancelled = []
+            def stop_after_first(_pointer, _length, _user_data):
+                cancelled.append(True)
+                return 0
+
+            cancel_callback = callback_type(stop_after_first)
+            cancel_status = native.simba_generate_stream(
+                handle, b"SIMBA", 8, cancel_callback, None
+            )
+            if cancelled and cancel_status != 1:
+                raise AssertionError("C ABI callback cancellation was not propagated")
+            if cancel_status < 0:
+                raise AssertionError("C ABI cancellation returned an error")
+        finally:
+            native.simba_model_unload(handle)
+
     print(
         "Python/C++ parity: PASS "
         f"(vocab={config.vocab_size}, layers={config.n_layers}, "
-        "BPE IDs, decoded bytes, logits, KV cache, context rollover, UTF-8 generation)"
+        "BPE IDs, decoded bytes, logits, KV cache, rollover, UTF-8, C ABI and streaming)"
     )
 
 

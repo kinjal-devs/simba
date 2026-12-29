@@ -6,8 +6,9 @@ SIMBA is a zero-budget project to build a language-model stack: tokenizer, train
 
 - M0 foundation, M1 byte-level BPE tokenizer and M2 PyTorch Transformer/training are implemented.
 - Self-diagnostics are implemented and locally verified.
-- M3/M4 now have an integrated FP32 vertical slice: checkpoint + tokenizer export to a self-contained `.simba` file, strict C++ loading, byte-BPE tokenization, Transformer inference and greedy generation.
-- FP16/Q8 quantization, KV cache, SIMD optimization and transport/client integration remain future work.
+- M3/M4 provide an integrated FP32 vertical slice: checkpoint + tokenizer export to a self-contained `.simba` file, strict C++ loading, byte-BPE tokenization, Transformer inference, KV cache, UTF-8-safe generation and Python/C++ parity.
+- M5 transport/client work is on the `feat/m5-transport-client` branch: local HTTP/SSE API, C ABI, browser client and optional Android JNI bridge. Verification is pending.
+- FP16/Q8 quantization and SIMD optimization remain future work.
 - No useful general-purpose SIMBA model has been trained yet. Tiny tests validate engineering correctness, not language quality.
 
 ## Project principles
@@ -38,8 +39,18 @@ SIMBA is a zero-budget project to build a language-model stack: tokenizer, train
 - Python checkpoint exporter; verifies tokenizer vocabulary matches model vocabulary.
 - C++17 strict reader validates magic, version, dimensions, tensor sizes, duplicate names, truncation and non-finite weights.
 - C++ byte-BPE encoder/decoder and reference Transformer: embedding, RMSNorm, RoPE, GQA causal attention, SwiGLU and logits.
-- `simba-generate` for prompt-to-text and `simba-logits` for parity testing.
+- `simba-generate` for prompt-to-text, `simba-logits` for parity testing, and `libsimba` shared C ABI for native integration.
+- KV cache with incremental generation, context-window rollover and cached-vs-reference parity checks.
+- UTF-8-safe streamed output with callback cancellation.
 - CI compares native C++ logits with PyTorch logits for a deterministic tiny model.
+
+### M5 — Transport and clients (implementation in progress)
+
+- Standard-library local HTTP server with health, model-list, generation and OpenAI-style completion/chat endpoints.
+- Server-Sent Events streaming; client disconnects propagate cancellation into the native generation loop.
+- Local model load/reload lifecycle and bearer authentication when binding beyond loopback.
+- Local browser chat page, C ABI and optional Android NDK/JNI wrapper.
+- Offline after the source, native library, Python runtime and `.simba` model are installed; no cloud API required.
 
 The v1 format currently supports FP32 only. FP16 and Q8 require a versioned storage extension and numerical tests; they are not claimed as implemented.
 
@@ -61,6 +72,9 @@ cmake --build build --parallel 2
 
 ## Train, export and run
 
+For a complete small Termux training walkthrough using the included seed corpus, see [First trained SIMBA demonstration model](docs/training/first-model.md). This produces a limited demo model, not a general-purpose assistant.
+
+
 Train a tokenizer from UTF-8 text files:
 
 ```sh
@@ -81,6 +95,20 @@ python -m simba_core.export.binary ./artifacts/simba_checkpoint.pt --tokenizer .
 ```
 
 The corpus must contain at least `block_size + 1` training tokens. Tiny CPU runs are for pipeline validation only. Larger training workloads require hardware and dataset benchmarking.
+
+Serve the exported model locally (after building the native library):
+
+```sh
+python -m simba_core.server --model ./artifacts/model.simba --library ./build/libsimba.so
+```
+
+Open `http://127.0.0.1:8787` for the local browser client. See `docs/architecture/transport-client.md` for API and streaming details.
+
+Create an offline ZIP containing the model, native library, local server and browser client:
+
+```sh
+python -m simba_core.bundle --model ./artifacts/model.simba --library ./build/libsimba.so --output ./artifacts/simba-offline.zip
+```
 
 ## Native build
 

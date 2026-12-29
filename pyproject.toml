@@ -21,6 +21,8 @@ simba-tokenizer-train = "simba_core.tokenizer.cli:main"
 simba-train = "simba_core.training.cli:main"
 simba-export = "simba_core.export.binary:main"
 simba-diagnose = "simba_core.diagnostics.cli:main"
+simba-serve = "simba_core.server:main"
+simba-bundle = "simba_core.bundle:main"
 
 [tool.setuptools.packages.find]
 include = ["simba_core*"]
@@ -32,3 +34,6 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.setuptools.package-data]
+simba_core = ["web/*.html"]

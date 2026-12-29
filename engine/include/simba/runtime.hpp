@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -31,6 +32,9 @@ public:
     std::vector<float> logits(const std::vector<std::uint32_t>& ids) const;
     std::vector<float> logits_cached(const std::vector<std::uint32_t>& ids) const;
     std::string generate(const std::string& prompt, std::uint32_t max_new_tokens) const;
+    bool generate_stream(const std::string& prompt, std::uint32_t max_new_tokens,
+        const std::function<bool(const std::string&)>& on_text,
+        const std::function<bool()>& should_stop = {}) const;
     const RuntimeConfig& config() const noexcept { return config_; }
 
 private:
