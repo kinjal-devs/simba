@@ -103,14 +103,14 @@ def main() -> None:
         [str(generator_executable), str(artifact), "SIMBA", "40"],
         check=True, capture_output=True, text=True, encoding="utf-8", errors="strict"
     )
-    generated = generated_result.stdout.removesuffix("\\n")
+    generated = generated_result.stdout.removesuffix("\n")
     generated.encode("utf-8", errors="strict")
     if generated != expected_text:
         raise AssertionError("cached native generation differs from the PyTorch reference")
     print(
         "Python/C++ parity: PASS "
         f"(vocab={config.vocab_size}, layers={config.n_layers}, "
-        "BPE IDs, decoded bytes, logits, UTF-8 generation)"
+        "BPE IDs, decoded bytes, logits, KV cache, context rollover, UTF-8 generation)"
     )
 
 
