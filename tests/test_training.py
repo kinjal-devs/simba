@@ -64,7 +64,8 @@ def test_training_reports_perplexity_and_decays_learning_rate(tmp_path) -> None:
     )
     row = history[0]
     assert row["train_loss"] is not None
-    assert row["train_perplexity"] == pytest.approx(torch.exp(torch.tensor(row["train_loss"])).item())
+    expected_perplexity = torch.exp(torch.tensor(row["train_loss"])).item()
+    assert row["train_perplexity"] == pytest.approx(expected_perplexity)
     assert row["validation_loss"] is None
     assert row["validation_perplexity"] is None
     assert 0.0 < row["learning_rate"] < 1e-3
@@ -115,6 +116,7 @@ def test_training_can_resume_from_checkpoint(tmp_path) -> None:
     assert len(history) == 1
     assert history[0]["epoch"] == 2
     assert history[0]["step"] == 2 * ((len(dataset) + 1) // 2)
+    assert history[0]["learning_rate"] == pytest.approx(3e-5)
 
 
 def test_greedy_generation_is_repeatable_and_restores_mode() -> None:
@@ -131,15 +133,18 @@ def test_greedy_generation_is_repeatable_and_restores_mode() -> None:
 
 
 def test_greedy_generation_stops_at_eos() -> None:
-    model = tiny_model()
+    model = tiny_model().eval()
     prompt = torch.tensor([[1, 2]])
+    with torch.no_grad():
+        logits, _ = model(prompt)
+    predicted_eos = int(logits[:, -1, :].argmax(dim=-1).item())
     result = generate_tokens(
         model,
         prompt,
         max_new_tokens=4,
-        eos_token_id=0,
+        eos_token_id=predicted_eos,
     )
-    assert result.shape[1] <= 6
+    assert result.shape == (1, 3)
 
 
 def test_generation_validates_inputs() -> None:
