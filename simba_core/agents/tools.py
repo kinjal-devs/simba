@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import ast
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -37,8 +38,6 @@ class ToolRegistry:
             return {"ok": True, "tool": name, "result": self._tools[name].handler(arguments)}
         except (ValueError, TypeError, ZeroDivisionError, OverflowError) as exc:
             return {"ok": False, "tool": name, "error": "invalid_arguments", "detail": str(exc)[:240]}
-        except Exception:
-            return {"ok": False, "tool": name, "error": "tool_failure"}
 
 
 def evaluate_arithmetic(expression: str) -> int | float:
