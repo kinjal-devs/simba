@@ -8,6 +8,7 @@ from pathlib import Path
 
 from simba_core.diagnostics.history import record_report
 from simba_core.diagnostics.inspector import inspect_project, write_report
+from simba_core.diagnostics.investigator import investigate_report
 from simba_core.diagnostics.verification import verify_in_temporary_workspace
 
 
@@ -17,6 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--report", default=".simba/diagnostics/latest.json")
     parser.add_argument("--history", default=".simba/diagnostics/history.json")
     parser.add_argument("--verify", action="store_true", help="Run pytest in a disposable copy")
+    parser.add_argument("--investigate", action="store_true", help="Explain findings and test failures")
     parser.add_argument("--timeout", type=int, default=300)
     return parser
 
@@ -30,6 +32,10 @@ def main() -> int:
     if args.verify:
         report["verification"] = verify_in_temporary_workspace(
             root, timeout_seconds=args.timeout
+        )
+    if args.investigate:
+        report["investigation"] = investigate_report(
+            report, history_path=root / args.history
         )
     output = write_report(report, root / args.report)
     print(json.dumps(report, indent=2))
