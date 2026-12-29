@@ -1,0 +1,43 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace simba {
+
+struct RuntimeConfig {
+    std::uint32_t vocab_size{};
+    std::uint32_t context_length{};
+    std::uint32_t d_model{};
+    std::uint32_t n_layers{};
+    std::uint32_t n_heads{};
+    std::uint32_t n_kv_heads{};
+    float rope_theta{};
+};
+
+struct Tensor {
+    std::vector<std::uint32_t> shape;
+    std::vector<float> values;
+};
+
+class Runtime {
+public:
+    static Runtime load(const std::string& path);
+    std::vector<std::uint32_t> encode(const std::string& text) const;
+    std::string decode(const std::vector<std::uint32_t>& ids) const;
+    std::vector<float> logits(const std::vector<std::uint32_t>& ids) const;
+    std::string generate(const std::string& prompt, std::uint32_t max_new_tokens) const;
+    const RuntimeConfig& config() const noexcept { return config_; }
+
+private:
+    RuntimeConfig config_;
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> merges_;
+    std::vector<std::vector<std::uint8_t>> token_bytes_;
+    std::unordered_map<std::string, Tensor> tensors_;
+    const Tensor& tensor(const std::string& name) const;
+};
+
+}  // namespace simba
