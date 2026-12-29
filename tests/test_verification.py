@@ -231,3 +231,41 @@ def test_wrong_claim_field_types_fail_closed() -> None:
     result = verify_response(raw, [block], now=NOW)
     assert result["final_status"] == "UNKNOWN"
     assert result["reason"] == "INVALID_CLAIM_SCHEMA"
+
+
+def test_expired_evidence_is_not_used() -> None:
+    statement = "SIMBA version is 1.3."
+    block = _block(
+        "EXPIRED",
+        statement,
+        [_fact("project.version", "1.3", statement)],
+        expires_at="2026-12-29T11:59:00Z",
+    )
+    claim = _claim(statement, "project.version", "1.3", "EXPIRED", statement)
+    result = verify_response(_candidate([claim]), [block], now=NOW)
+    assert result["final_status"] == "UNKNOWN"
+    assert result["reason"] == "NO_TRUSTED_CURRENT_EVIDENCE"
+
+
+def test_duplicate_json_keys_are_rejected() -> None:
+    raw = '{"status":"KNOWN","status":"UNKNOWN","answer":"x","claims":[]}'
+    result = verify_response(raw, [], now=NOW)
+    assert result["final_status"] == "UNKNOWN"
+    assert result["reason"] == "INVALID_JSON"
+
+
+def test_mixed_supported_and_unsupported_claims_are_partial() -> None:
+    statement = "SIMBA exists."
+    block = _block("SIMBA-001", statement, [_fact("project.name", "SIMBA", statement)])
+    supported = _claim(statement, "project.name", "SIMBA", "SIMBA-001", statement)
+    unsupported = _claim(
+        "SIMBA is publicly deployed.",
+        "deployment.public",
+        True,
+        "SIMBA-001",
+        statement,
+    )
+    result = verify_response(_candidate([supported, unsupported]), [block], now=NOW)
+    assert result["final_status"] == "PARTIALLY_VERIFIED"
+    assert result["verified_claims"][0]["text"] == statement
+    assert result["rejected_claims"][0]["reason"] == "CLAIM_NOT_GROUNDED"
