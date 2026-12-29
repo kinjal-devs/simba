@@ -101,3 +101,25 @@ def test_corpus_deduplication_and_stable_split() -> None:
     assert first == second
     assert sorted(first[0] + first[1]) == sorted(docs)
     assert not set(first[0]).intersection(first[1])
+
+def test_loader_raises_type_error_for_wrong_json_shapes(tmp_path) -> None:
+    path = tmp_path / "wrong-shape.json"
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(TypeError, match="JSON object"):
+        Tokenizer.load(path)
+
+    path.write_text(
+        json.dumps(
+            {
+                "format": "simba-byte-bpe",
+                "version": 1,
+                "byte_offset": 4,
+                "special_tokens": ["<pad>", "<bos>", "<eos>", "<unk>"],
+                "merges": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(TypeError, match="merges must be a list"):
+        Tokenizer.load(path)
+
