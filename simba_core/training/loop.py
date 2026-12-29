@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +21,7 @@ class TrainingConfig:
     learning_rate: float = 3e-4
     weight_decay: float = 0.1
     gradient_clip: float = 1.0
+    min_learning_rate_ratio: float = 0.1
     seed: int = 42
     device: str = "cpu"
 
@@ -29,6 +32,16 @@ class TrainingConfig:
             raise ValueError("learning_rate and gradient_clip must be positive")
         if self.weight_decay < 0:
             raise ValueError("weight_decay cannot be negative")
+        if not 0.0 <= self.min_learning_rate_ratio <= 1.0:
+            raise ValueError("min_learning_rate_ratio must be in the range [0, 1]")
+
+
+def _perplexity(loss: float | None) -> float | None:
+    if loss is None:
+        return None
+    if loss >= math.log(sys.float_info.max):
+        return math.inf
+    return math.exp(loss)
 
 
 def train_one_step(
@@ -89,6 +102,12 @@ def train_model(
         lr=settings.learning_rate,
         weight_decay=settings.weight_decay,
     )
+    total_steps = max(1, settings.epochs * len(train_loader))
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=total_steps,
+        eta_min=settings.learning_rate * settings.min_learning_rate_ratio,
+    )
     start_epoch = 0
     step = 0
     if resume_from is not None:
@@ -100,6 +119,9 @@ def train_model(
         if not isinstance(optimizer_state, dict):
             raise ValueError("resume checkpoint does not contain optimizer state")
         optimizer.load_state_dict(optimizer_state)
+        scheduler_state = payload.get("scheduler_state")
+        if isinstance(scheduler_state, dict):
+            scheduler.load_state_dict(scheduler_state)
         start_epoch = int(payload.get("epoch", 0))
         step = int(payload.get("step", 0))
 
@@ -111,22 +133,32 @@ def train_model(
             batch_losses.append(
                 train_one_step(model, batch, optimizer, gradient_clip=settings.gradient_clip)
             )
+            scheduler.step()
             step += 1
         if not batch_losses:
             raise ValueError("training dataset produced no batches")
         validation_loss = (
             evaluate_loss(model, validation_loader) if validation_loader is not None else None
         )
+        train_loss = sum(batch_losses) / len(batch_losses)
         history.append(
             {
                 "epoch": epoch,
                 "step": step,
-                "train_loss": sum(batch_losses) / len(batch_losses),
+                "train_loss": train_loss,
+                "train_perplexity": _perplexity(train_loss),
                 "validation_loss": validation_loss,
+                "validation_perplexity": _perplexity(validation_loss),
+                "learning_rate": scheduler.get_last_lr()[0],
             }
         )
         if checkpoint_path is not None:
             save_checkpoint(
-                checkpoint_path, model, optimizer=optimizer, epoch=epoch, step=step
+                checkpoint_path,
+                model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                epoch=epoch,
+                step=step,
             )
     return history
