@@ -14,7 +14,14 @@ from simba_core.training.checkpoint import load_checkpoint
 
 def tiny_model() -> SIMBATransformer:
     return SIMBATransformer(
-        ModelConfig(vocab_size=32, context_length=4, d_model=8, n_layers=1, n_heads=2)
+        ModelConfig(
+            vocab_size=32,
+            context_length=4,
+            d_model=8,
+            n_layers=1,
+            n_heads=2,
+            n_kv_heads=2,
+        )
     )
 
 
