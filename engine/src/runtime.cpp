@@ -476,14 +476,35 @@ bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_t
 std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_tokens) const {
     auto ids = encode(prompt);
     if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
-    if (max_new_tokens > 0 && ids.size() > config_.context_length)
+    if (max_new_tokens == 0) return utf8_replace_invalid(decode(ids));
+    if (ids.size() > config_.context_length)
         ids.erase(ids.begin(), ids.end() - config_.context_length);
-    std::string output = utf8_replace_invalid(decode(ids));
-    generate_stream(prompt, max_new_tokens, [&output](const std::string& chunk) {
-        output += chunk;
-        return true;
-    });
-    return output;
+
+    std::vector<LayerKVCache> caches(config_.n_layers);
+    std::vector<float> scores;
+    for (std::size_t position = 0; position < ids.size(); ++position)
+        scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+
+    for (std::uint32_t n = 0; n < max_new_tokens; ++n) {
+        const auto best = static_cast<std::uint32_t>(
+            std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
+        ids.push_back(best);
+        if (best == 2) break;
+        if (n + 1 == max_new_tokens) break;
+
+        const std::size_t cached_tokens = caches.front().keys.size() /
+            (static_cast<std::size_t>(config_.n_kv_heads) *
+             (config_.d_model / config_.n_heads));
+        if (cached_tokens >= config_.context_length) {
+            ids.erase(ids.begin(), ids.end() - config_.context_length);
+            caches.assign(config_.n_layers, LayerKVCache{});
+            for (std::size_t position = 0; position < ids.size(); ++position)
+                scores = forward_cached_token(ids[position], position, config_, tensors_, caches);
+        } else {
+            scores = forward_cached_token(best, cached_tokens, config_, tensors_, caches);
+        }
+    }
+    return utf8_replace_invalid(decode(ids));
 }
 
 }  // namespace simba
