@@ -39,7 +39,6 @@ def test_inspector_reports_exact_syntax_error_location(tmp_path) -> None:
 def test_inspector_reports_missing_local_module(tmp_path) -> None:
     package = tmp_path / "sample_pkg"
     package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
     source = package / "app.py"
     source.write_text("from .missing_module import run\n", encoding="utf-8")
     report = inspect_project(tmp_path)
