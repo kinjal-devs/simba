@@ -72,7 +72,7 @@ def measure_coverage_in_temporary_workspace(
             return {
                 "status": "unavailable",
                 "reason": "coverage.py is not installed in the active Python environment.",
-                "install_hint": "Install SIMBA development dependencies with: python -m pip install -e ".[dev]"",
+                "install_hint": 'Install SIMBA development dependencies with: python -m pip install -e ".[dev]"',
             }
         except subprocess.TimeoutExpired as exc:
             return {
