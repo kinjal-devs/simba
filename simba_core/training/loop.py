@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import torch
 from torch.utils.data import DataLoader
@@ -40,7 +39,8 @@ def train_one_step(
     gradient_clip: float = 1.0,
 ) -> float:
     model.train()
-    inputs, targets = (item.to(next(model.parameters()).device) for item in batch)
+    device = next(model.parameters()).device
+    inputs, targets = (item.to(device) for item in batch)
     optimizer.zero_grad(set_to_none=True)
     _, loss = model(inputs, targets)
     if loss is None:
@@ -55,9 +55,10 @@ def train_one_step(
 def evaluate_loss(model: SIMBATransformer, loader: DataLoader) -> float | None:
     model.eval()
     losses: list[float] = []
+    device = next(model.parameters()).device
     for inputs, targets in loader:
-        inputs = inputs.to(next(model.parameters()).device)
-        targets = targets.to(next(model.parameters()).device)
+        inputs = inputs.to(device)
+        targets = targets.to(device)
         _, loss = model(inputs, targets)
         if loss is not None:
             losses.append(float(loss.cpu()))
@@ -71,7 +72,7 @@ def train_model(
     *,
     config: TrainingConfig | None = None,
     checkpoint_path: str | Path | None = None,
-) -> list[dict[str, float | int | None]]:
+ ) -> list[dict[str, float | int | None]]:
     settings = config or TrainingConfig()
     torch.manual_seed(settings.seed)
     device = torch.device(settings.device)
