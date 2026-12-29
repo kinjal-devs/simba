@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import ast
 import json
-import tomllib
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 
 @dataclass(frozen=True)
@@ -123,5 +127,5 @@ def write_report(report: dict[str, Any], destination: str | Path) -> Path:
     """Write a JSON report to the caller-selected destination."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
     return path
