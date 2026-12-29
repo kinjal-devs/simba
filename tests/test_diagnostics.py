@@ -258,6 +258,7 @@ def test_dynamic_coverage_measures_lines_and_branches_in_temporary_workspace(tmp
     assert result["summary"]["line_percent"] < 100
     assert result["files"][0]["file"] == "simba_core/sample.py"
     assert result["files"][0]["missing_line_numbers"]
+    assert result["summary"]["branches_missing"] > 0
 
 
 def test_dynamic_coverage_rejects_invalid_timeout(tmp_path) -> None:
