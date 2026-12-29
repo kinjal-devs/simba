@@ -178,7 +178,7 @@ def main() -> None:
         native.simba_model_load.argtypes = [ctypes.c_char_p]
         native.simba_model_load.restype = ctypes.c_void_p
         native.simba_model_unload.argtypes = [ctypes.c_void_p]
-        native.simba_generate.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+        native.simba_generate.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint64)]
         native.simba_generate.restype = ctypes.c_void_p
         native.simba_free_string.argtypes = [ctypes.c_void_p]
         native.simba_last_error.restype = ctypes.c_char_p
@@ -193,11 +193,12 @@ def main() -> None:
             message = native.simba_last_error().decode("utf-8", errors="replace")
             raise AssertionError(f"C ABI model load failed: {message}")
         try:
-            pointer = native.simba_generate(handle, b"SIMBA", 8)
+            output_length = ctypes.c_uint64()
+            pointer = native.simba_generate(handle, b"SIMBA", 8, ctypes.byref(output_length))
             if not pointer:
                 raise AssertionError("C ABI one-shot generation returned null")
             try:
-                c_text = ctypes.string_at(pointer).decode("utf-8")
+                c_text = ctypes.string_at(pointer, output_length.value).decode("utf-8")
             finally:
                 native.simba_free_string(pointer)
             if c_text != run_text([str(generator_executable), str(artifact), "SIMBA", "8"]):
