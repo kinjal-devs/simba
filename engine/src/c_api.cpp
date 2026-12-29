@@ -38,7 +38,7 @@ simba_handle* simba_model_load(const char* model_path) {
 
 void simba_model_unload(simba_handle* handle) { delete handle; }
 
-char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_tokens) {
+char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_tokens, uint64_t* output_length) {
     try {
         if (handle == nullptr || prompt == nullptr)
             throw std::invalid_argument("handle and prompt are required");
@@ -48,6 +48,7 @@ char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_
         if (result == nullptr) throw std::bad_alloc();
         std::memcpy(result, output.data(), output.size());
         result[output.size()] = '\0';
+        if (output_length != nullptr) *output_length = static_cast<uint64_t>(output.size());
         return result;
     } catch (const std::exception& error) {
         last_error = error.what();
