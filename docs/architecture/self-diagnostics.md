@@ -71,3 +71,16 @@ The investigator is read-only. It does not execute tests, inspect arbitrary file
 Run `simba-diagnose --test-gaps` to add a `test_gap_analysis` section to the JSON report. It scans Python source and test ASTs without importing or executing project modules. It identifies modules with no matching test import/filename and public functions or methods without a directly named `test_<name>` test in a related file.
 
 These are intentionally low-confidence candidates. Indirect tests, parameterized tests, fixtures, generated tests and behavior covered under different names can be missed by the heuristic. It does not calculate line or branch coverage. Use a dynamic coverage tool for measured coverage and review every candidate before treating it as a real gap. The analyzer is read-only and never creates tests or edits source.
+
+
+## Dynamic Coverage Analysis (schema v1)
+
+Install development dependencies, including coverage.py, then run:
+
+```bash
+python -m pip install -e ".[dev]"
+simba-diagnose --coverage
+simba-diagnose --verify --investigate --test-gaps --coverage
+```
+
+Coverage runs pytest in a disposable copy of the project with coverage.py line and branch measurement enabled for `simba_core`. The JSON report includes aggregate percentages and per-file missing line numbers and branch arcs. Coverage is execution evidence, not proof of correctness: unexecuted code may still be tested indirectly in other workflows, and executed code may still be incorrect. Tests execute with the current user's permissions; the temporary workspace is not a security sandbox.
