@@ -81,7 +81,15 @@ Prepare a reproducible dataset manifest from local TXT, JSON or JSONL files:
 simba-prepare-data data/corpus --manifest artifacts/dataset-manifest.json --validation-fraction 0.05 --test-fraction 0.05
 ```
 
-See [M6.1 dataset preparation](docs/training/m6-dataset-pipeline.md) for supported formats and guarantees.
+See [M6.1 dataset preparation](docs/training/m6-dataset-pipeline.md) for supported formats and guarantees. M6.1 is implemented and locally verified; M6.2 tokenizer/data-loader integration is implemented and awaiting the full Termux validation run.
+
+Prepare the tokenizer from the training split only, then build deterministic training/validation/test token windows and loaders:
+
+```sh
+simba-tokenize-data data/corpus --tokenizer-output artifacts/simba_tokenizer.json --vocab-size 512 --block-size 64 --batch-size 2
+```
+
+See [M6.2 tokenizer and data-loader integration](docs/training/m6-tokenizer-loader.md) for leakage safeguards and the Python API.
 
 Train a tokenizer from UTF-8 text files:
 
