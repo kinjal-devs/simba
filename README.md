@@ -72,6 +72,9 @@ cmake --build build --parallel 2
 
 ## Train, export and run
 
+For a complete small Termux training walkthrough using the included seed corpus, see [First trained SIMBA demonstration model](docs/training/first-model.md). This produces a limited demo model, not a general-purpose assistant.
+
+
 Train a tokenizer from UTF-8 text files:
 
 ```sh
