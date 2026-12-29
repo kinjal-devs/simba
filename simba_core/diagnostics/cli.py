@@ -1,0 +1,43 @@
+"""Command-line interface for SIMBA self-diagnostics."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from simba_core.diagnostics.history import record_report
+from simba_core.diagnostics.inspector import inspect_project, write_report
+from simba_core.diagnostics.verification import verify_in_temporary_workspace
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Inspect and verify a SIMBA checkout.")
+    parser.add_argument("--root", default=".", help="SIMBA repository root")
+    parser.add_argument("--report", default=".simba/diagnostics/latest.json")
+    parser.add_argument("--history", default=".simba/diagnostics/history.json")
+    parser.add_argument("--verify", action="store_true", help="Run pytest in a disposable copy")
+    parser.add_argument("--timeout", type=int, default=300)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    root = Path(args.root).resolve()
+    report = inspect_project(root)
+    history = record_report(report, root / args.history)
+    report["history"] = history
+    if args.verify:
+        report["verification"] = verify_in_temporary_workspace(
+            root, timeout_seconds=args.timeout
+        )
+    output = write_report(report, root / args.report)
+    print(json.dumps(report, indent=2))
+    print(f"Report saved to {output}")
+    return 0 if not any(
+        item["severity"] == "error" for item in report["findings"]
+    ) and report.get("verification", {}).get("status") not in {"failed", "timeout"} else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
