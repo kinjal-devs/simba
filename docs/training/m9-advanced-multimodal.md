@@ -1,17 +1,19 @@
-# M9 — Advanced capabilities and multimodal intelligence
+# M9 — Multimodal Intelligence
 
-## Advanced capabilities
+M9 defines a resource-bounded, local-first input boundary for text, image, and audio modalities. MultimodalRouter validates modality/MIME pairing, enforces a configurable payload-size limit, and dispatches to explicitly supplied local adapters.
 
-M9 introduces an allow-listed local tool registry, a bounded agent/tool loop, deterministic calculator and unit-conversion tools, and task-sliced evaluation summaries. The calculator uses an explicit AST allow-list; it does not call eval, execute shell commands, access files, or use the network. The agent runner never executes arbitrary model-generated code and limits tool-loop steps.
+## Contract
 
-Evaluation summaries describe only supplied pre-scored examples. They do not independently establish reasoning correctness, coding quality, or safety.
+- Supported modalities: text, image, and audio.
+- Accepted MIME types are explicit and validated before adapter invocation.
+- Binary media and text payloads are bounded; the configured limit cannot exceed 32 MiB.
+- Adapters are caller-provided and local. The router does not download weights or transmit media to remote services.
+- Missing adapters fail closed with a clear error.
 
-## Multimodal interface
+## Important implementation boundary
 
-The multimodal router accepts text, image, and audio inputs, validates modality/MIME pairing, enforces a payload-size limit, and dispatches to explicitly supplied local adapters. It never downloads model weights or sends media to a remote service.
+This milestone supplies the multimodal interface and tested routing boundary. It does not bundle image-understanding, speech-recognition, or speech-generation model weights, and it does not claim semantic image/audio inference until compatible local adapters are integrated and evaluated. This avoids hidden downloads, paid services, and unverified device requirements.
 
-Important limitation: this milestone implements the multimodal contract and tested routing boundary, not bundled image-understanding, speech-recognition, or speech-generation models. A compatible local image/audio model adapter must be installed and supplied by the application before semantic inference is available. No model is downloaded automatically.
+## Test
 
-## Validation
-
-Run the focused tests with pytest on tests/test_agents.py, tests/test_multimodal_router.py, and tests/test_advanced_eval.py. Passing interface tests do not prove useful language, vision, or speech quality; model-backed held-out evaluation on supported hardware is still required.
+Run: python -m pytest tests/test_multimodal_router.py -q
