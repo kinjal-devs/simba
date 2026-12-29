@@ -1,6 +1,4 @@
 import json
-from urllib.error import URLError
-
 import pytest
 
 from simba_core.multimodal.local_http import (
