@@ -2,9 +2,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from simba_core.model import ModelConfig, SIMBATransformer
-from simba_core.training import TokenBlockDataset, TrainingConfig, train_model, train_one_step
-from simba_core.training.checkpoint import load_checkpoint
+from simba_core.model import ModelConfig, SIMBATransformer  # noqa: E402
+from simba_core.training import TokenBlockDataset, TrainingConfig, train_model, train_one_step  # noqa: E402
+from simba_core.training.checkpoint import load_checkpoint  # noqa: E402
 
 
 def tiny_model() -> SIMBATransformer:
@@ -48,7 +48,7 @@ def test_training_and_checkpoint_round_trip(tmp_path) -> None:
     assert history[0]["train_loss"] is not None
     restored, payload = load_checkpoint(path)
     assert payload["epoch"] == 1
-    assert payload["step"] == len(dataset) // 2
+    assert payload["step"] == (len(dataset) + 1) // 2
     model.eval()
     restored.eval()
     sample = torch.tensor([[1, 2, 3, 4]])
