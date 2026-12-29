@@ -121,3 +121,18 @@ alive across reloads to protect in-flight requests.
 - The Android JNI target requires the Android NDK and has not been built by Termux CI.
 - The Android wrapper currently provides one-shot generation; Android streaming UI is left to
   a future host-app integration.
+
+
+## Offline bundle
+
+Create a portable archive containing the .simba model, native shared library, minimal Python
+server package, browser client and launch scripts:
+
+~~~sh
+python -m simba_core.bundle --model ./artifacts/model.simba \\
+  --library ./build/libsimba.so --output ./artifacts/simba-offline.zip
+~~~
+
+Transfer and extract the archive on a compatible device with Python 3.10+ and the matching
+native-library ABI. On Linux, Termux or macOS, run chmod +x run.sh and ./run.sh. On Windows,
+run run.bat. The archive does not include Python itself or Android NDK runtime components.
