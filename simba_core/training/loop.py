@@ -116,6 +116,8 @@ def train_model(
     settings = config or TrainingConfig()
     if best_checkpoint_path is not None and validation_dataset is None:
         raise ValueError("best_checkpoint_path requires a validation dataset")
+    if settings.early_stopping_patience is not None and validation_dataset is None:
+        raise ValueError("early stopping requires a validation dataset")
     seed_everything(settings.seed)
     device = torch.device(settings.device)
     model.to(device)
