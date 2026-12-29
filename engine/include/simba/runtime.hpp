@@ -29,6 +29,7 @@ public:
     std::vector<std::uint32_t> encode(const std::string& text) const;
     std::string decode(const std::vector<std::uint32_t>& ids) const;
     std::vector<float> logits(const std::vector<std::uint32_t>& ids) const;
+    std::vector<float> logits_cached(const std::vector<std::uint32_t>& ids) const;
     std::string generate(const std::string& prompt, std::uint32_t max_new_tokens) const;
     const RuntimeConfig& config() const noexcept { return config_; }
 

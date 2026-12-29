@@ -12,6 +12,8 @@ add_executable(simba-generate engine/src/main.cpp)
 target_link_libraries(simba-generate PRIVATE simba_engine)
 add_executable(simba-logits engine/src/logits.cpp)
 target_link_libraries(simba-logits PRIVATE simba_engine)
+add_executable(simba-tokenizer engine/src/tokenizer.cpp)
+target_link_libraries(simba-tokenizer PRIVATE simba_engine)
 
 if(MSVC)
     target_compile_options(simba_engine PRIVATE /W4 /permissive-)

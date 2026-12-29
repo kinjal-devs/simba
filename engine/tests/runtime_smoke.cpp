@@ -1,17 +1,26 @@
 #include "simba/runtime.hpp"
 
+#include <cmath>
+#include <cstddef>
 #include <exception>
 #include <string>
+#include <vector>
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
     try {
         const auto model = simba::Runtime::load(argv[1]);
         if (model.config().vocab_size < 260) return 1;
-        const auto ids = model.encode("SIMBA");
+        const auto ids = model.encode("SIMBA — cache");
         if (ids.empty()) return 1;
-        const auto scores = model.logits(ids);
-        if (scores.size() != model.config().vocab_size) return 1;
+        for (std::size_t length = 1; length <= ids.size(); ++length) {
+            const std::vector<std::uint32_t> prefix(ids.begin(), ids.begin() + static_cast<std::ptrdiff_t>(length));
+            const auto reference = model.logits(prefix);
+            const auto cached = model.logits_cached(prefix);
+            if (reference.size() != model.config().vocab_size || cached.size() != reference.size()) return 1;
+            for (std::size_t i = 0; i < reference.size(); ++i)
+                if (!std::isfinite(cached[i]) || std::fabs(reference[i] - cached[i]) > 2.0e-4F) return 1;
+        }
     } catch (const std::exception&) { return 1; }
     return 0;
 }
