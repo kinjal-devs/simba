@@ -44,7 +44,7 @@ def load_checkpoint(
     config_data = payload.get("model_config")
     state = payload.get("model_state")
     if not isinstance(config_data, dict) or not isinstance(state, dict):
-        raise ValueError("checkpoint is missing model configuration or weights")
+        raise TypeError("checkpoint model configuration and weights must be objects")
     model = SIMBATransformer(ModelConfig.from_dict(config_data))
     model.load_state_dict(state, strict=True)
     model.to(map_location)
