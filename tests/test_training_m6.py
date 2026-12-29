@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 torch = pytest.importorskip("torch")
 
 from simba_core.model import ModelConfig, SIMBATransformer

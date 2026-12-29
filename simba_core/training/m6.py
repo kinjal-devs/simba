@@ -1,13 +1,18 @@
 """Held-out evaluation and supervised instruction-data utilities."""
 from __future__ import annotations
-import json, math, os, tempfile
-from pathlib import Path
+import json
+import math
+import os
+import tempfile
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
+
 import torch
 from torch.utils.data import DataLoader, Dataset
-from simba_core.tokenizer import BOS_ID, EOS_ID, PAD_ID, Tokenizer
+
 from simba_core.model import SIMBATransformer
+from simba_core.tokenizer import BOS_ID, EOS_ID, PAD_ID, Tokenizer
 
 def evaluate_model(model: SIMBATransformer, dataset: Dataset, *, batch_size: int = 8, device: str | torch.device = "cpu") -> dict[str, int | float | None]:
     """Evaluate without gradients; aggregate by supervised token count."""
@@ -94,7 +99,7 @@ class InstructionDataset(Dataset):
             except json.JSONDecodeError as exc:
                 raise ValueError(f"line {number}: invalid JSON: {exc.msg}") from exc
             if not isinstance(item, dict):
-                raise ValueError(f"line {number}: expected a JSON object")
+                raise TypeError(f"line {number}: expected a JSON object")
             records.append(item)
         return cls(records, tokenizer, block_size)
 
