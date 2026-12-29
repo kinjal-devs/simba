@@ -103,11 +103,15 @@ def train_model(
         weight_decay=settings.weight_decay,
     )
     total_steps = max(1, settings.epochs * len(train_loader))
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer,
-        T_max=total_steps,
-        eta_min=settings.learning_rate * settings.min_learning_rate_ratio,
-    )
+    minimum_ratio = settings.min_learning_rate_ratio
+
+    def cosine_multiplier(current_step: int) -> float:
+        progress = min(current_step, total_steps) / total_steps
+        return minimum_ratio + (1.0 - minimum_ratio) * 0.5 * (
+            1.0 + math.cos(math.pi * progress)
+        )
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, cosine_multiplier)
     start_epoch = 0
     step = 0
     if resume_from is not None:
