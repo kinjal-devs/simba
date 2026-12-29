@@ -1,6 +1,6 @@
 """Zero-dependency local HTTP/SSE server for the SIMBA native runtime."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import argparse
 import ctypes
@@ -230,7 +230,7 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                 if self.path == "/v1/chat/completions":
                     messages = payload.get("messages", [])
                     if not isinstance(messages, list):
-                        raise ValueError("messages must be a list")
+                        raise TypeError("messages must be a list")
                     prompt = _message_prompt(messages)
                 else:
                     prompt = payload.get("prompt", "")
