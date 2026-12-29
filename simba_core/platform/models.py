@@ -30,7 +30,7 @@ class ModelRegistry:
         self.root.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.root, delete=False) as handle:
             json.dump(value, handle, ensure_ascii=False, indent=2, sort_keys=True)
-            handle.write("\\n")
+            handle.write("\n")
             temp = Path(handle.name)
         temp.replace(self.manifest)
 
