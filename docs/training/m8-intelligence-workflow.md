@@ -84,3 +84,25 @@ Compare models on the same prompts, references, decoding settings and tokenizer-
 ## Resource policy
 
 The M8 additions use the existing local Python stack and standard library. No paid APIs, hosted inference or cloud compute are required. On low-memory devices, use small batches and short generation limits.
+
+## 3a. Memory-conscious gradient accumulation and early stopping
+
+For constrained devices, the M8 optimization utilities provide token-weighted micro-batch accumulation and resumable early-stopping state:
+
+```python
+from simba_core.training.optimization import EarlyStopping, seed_everything, train_accumulated_epoch
+
+seed_everything(42)
+stopper = EarlyStopping(patience=3, min_delta=0.001)
+report = train_accumulated_epoch(
+    model,
+    train_loader,
+    optimizer,
+    accumulation_steps=4,
+    gradient_clip=1.0,
+)
+if validation_loss is not None and stopper.update(validation_loss):
+    print("early stopping criterion reached")
+```
+
+Use the same seed, dataset fingerprint, tokenizer and configuration when comparing runs. Save `stopper.state_dict()` in experiment metadata/checkpoints if the early-stopping decision must resume exactly. Gradient accumulation reduces per-step batch memory but does not reduce the model's parameter or optimizer-state memory.
