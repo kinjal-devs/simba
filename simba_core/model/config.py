@@ -17,7 +17,15 @@ class ModelConfig:
     rope_theta: float = 10_000.0
 
     def __post_init__(self) -> None:
-        for name in ("vocab_size", "context_length", "d_model", "n_layers", "n_heads", "n_kv_heads"):
+        dimensions = (
+            "vocab_size",
+            "context_length",
+            "d_model",
+            "n_layers",
+            "n_heads",
+            "n_kv_heads",
+        )
+        for name in dimensions:
             if getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be positive")
         if self.d_model % self.n_heads:
