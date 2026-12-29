@@ -1,6 +1,7 @@
 """SIMBA's versioned, byte-level BPE tokenizer."""
 
 from .bpe import (
+    BASE_VOCAB_SIZE,
     BOS_ID,
     BYTE_OFFSET,
     EOS_ID,
@@ -13,6 +14,7 @@ from .bpe import (
 )
 
 __all__ = [
+    "BASE_VOCAB_SIZE",
     "BOS_ID",
     "BYTE_OFFSET",
     "EOS_ID",
