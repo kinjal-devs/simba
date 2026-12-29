@@ -37,6 +37,7 @@ def test_audit_warns_when_held_out_splits_empty():
     report = audit_dataset(docs, splits)
     assert any("validation split is empty" in warning for warning in report["warnings"])
     assert any("test split is empty" in warning for warning in report["warnings"])
+    assert report["passed"] is False
 
 
 def test_audit_detects_duplicate_inputs():
