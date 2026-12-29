@@ -60,7 +60,7 @@ def _missing_local_imports(
     path: Path, base: Path, tree: ast.AST, local_roots: set[str]
 ) -> list[Finding]:
     findings: list[Finding] = []
-    relative = path.relative_to(base)
+    relative = path.relative_to(base).as_posix()
     package_parts = list(relative.parent.parts)
     if not (path.parent / "__init__.py").exists():
         package_parts = []
@@ -116,7 +116,7 @@ def inspect_project(root: str | Path) -> dict[str, Any]:
     }
 
     for path in py_files:
-        relative = str(path.relative_to(base))
+        relative = path.relative_to(base).as_posix()
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
         except SyntaxError as exc:
