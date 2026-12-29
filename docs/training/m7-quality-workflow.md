@@ -22,7 +22,7 @@ The tokenizer is learned from training documents only. Windows do not cross spli
 
 ## 3. Train and evaluate
 
-Use the M6 pretraining and checkpoint-resume workflow. Run the held-out evaluation API on validation data during development and test data only for the final report. An empty validation or test split is a data-readiness failure, not a passing evaluation.
+Use the M6 pretraining and checkpoint-resume workflow. Add `--best-checkpoint artifacts/best.pt` to save the checkpoint with the lowest validation loss; this requires a usable validation split. Run the held-out evaluation API on validation data during development and test data only for the final report. An empty validation or test split is a data-readiness failure, not a passing evaluation.
 
 ## 4. Run a generation benchmark
 

@@ -43,9 +43,9 @@ def create_release_bundle(
     else:
         entries["MODEL_CARD.md"] = (
             b"# SIMBA model card\n\n"
-"            b"This is a locally trained SIMBA reference model. Review evaluation.json, "
-"            b"dataset provenance and training configuration before use. Small-corpus "
-"            b"training is not evidence of general-purpose language competence. "
+            b"This is a locally trained SIMBA reference model. Review evaluation.json, "
+            b"dataset provenance and training configuration before use. Small-corpus "
+            b"training is not evidence of general-purpose language competence. "
             b"No safety or factuality guarantee is implied.\n"
         )
     manifest: dict[str, Any] = {
@@ -54,11 +54,16 @@ def create_release_bundle(
         "model_sha256": hashlib.sha256(entries["model.simba"]).hexdigest(),
         "tokenizer_sha256": hashlib.sha256(entries["tokenizer.json"]).hexdigest(),
         "tokenizer_vocab_size": tokenizer.vocab_size,
-        "files": {name: hashlib.sha256(data).hexdigest() for name, data in sorted(entries.items())},
+        "files": {
+            name: hashlib.sha256(data).hexdigest()
+            for name, data in sorted(entries.items())
+        },
         "evaluation_included": report_path is not None,
         "model_card_included": True,
     }
-    entries["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    entries["manifest.json"] = (
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    ).encode("utf-8")
     temporary = destination.with_name(destination.name + ".tmp")
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
