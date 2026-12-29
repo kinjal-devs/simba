@@ -10,7 +10,6 @@ import base64
 import ipaddress
 import json
 import mimetypes
-import socket
 import uuid
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
@@ -34,8 +33,6 @@ def _validate_loopback_url(base_url: str) -> str:
     parsed = urlsplit(base_url)
     if parsed.scheme != "http" or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("local backend URL must be an http URL without credentials")
-    if parsed.port not in (None, 80, 8080, 8000, 8081, 5000, 5001, 7860, 7861):
-        raise ValueError("local backend port is not in the allowed local-port set")
     host = parsed.hostname.lower()
     if host != "localhost":
         try:
