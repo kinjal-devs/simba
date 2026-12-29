@@ -6,8 +6,8 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from simba_core.tokenizer import Tokenizer
-from simba_core.training.cli import main
 from simba_core.training.checkpoint import load_checkpoint
+from simba_core.training.cli import main
 
 
 def test_training_cli_uses_deterministic_three_way_pipeline(tmp_path, monkeypatch):
