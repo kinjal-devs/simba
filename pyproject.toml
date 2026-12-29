@@ -18,6 +18,9 @@ dev = [
   "ruff>=0.6,<1",
 ]
 
+[project.scripts]
+simba-tokenizer-train = "simba_core.tokenizer.cli:main"
+
 [tool.setuptools.packages.find]
 include = ["simba_core*"]
 
