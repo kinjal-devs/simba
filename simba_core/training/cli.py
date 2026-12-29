@@ -7,7 +7,12 @@ from pathlib import Path
 
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.tokenizer import Tokenizer
-from simba_core.training.corpus import build_manifest, load_documents, split_documents, write_manifest
+from simba_core.training.corpus import (
+    build_manifest,
+    load_documents,
+    split_documents,
+    write_manifest,
+)
 from simba_core.training.loop import TrainingConfig, train_model
 from simba_core.training.pipeline import build_tokenized_splits
 
