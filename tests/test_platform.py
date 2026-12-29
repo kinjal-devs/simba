@@ -65,15 +65,38 @@ def test_platform_runtime_composes_local_components(tmp_path):
     assert runtime.multimodal.adapter_count == 0
 
 
-def test_platform_health_is_read_only_and_reports_components(tmp_path):
+def test_platform_health_checks_databases_and_optional_native_library(tmp_path):
     runtime = PlatformRuntime(tmp_path / "data", "user-1")
     report = runtime.health()
     assert report["checks_are_read_only"] is True
     assert report["network_access_required"] is False
+    assert report["status"] == "ok"
+    assert report["sqlite_databases"] == {
+        "memory": {"ok": True},
+        "knowledge": {"ok": True},
+    }
+    assert report["native_library"]["status"] == "not_configured"
     assert report["components"] == {
         "memory": "ready",
         "knowledge": "ready",
         "tools": 2,
         "multimodal_adapters": 0,
     }
-    assert report["status"] == "ok"
+
+    missing_library = runtime.health(tmp_path / "missing-native.so")
+    assert missing_library["status"] == "degraded"
+    assert missing_library["native_library"]["status"] == "missing"
+
+
+def test_platform_health_detects_unreadable_database(tmp_path):
+    runtime = PlatformRuntime(tmp_path / "data", "user-1")
+    (runtime.data_dir / "knowledge.sqlite3").write_bytes(b"not a sqlite database")
+
+    report = runtime.health()
+
+    assert report["status"] == "degraded"
+    assert report["sqlite_databases"]["knowledge"] == {
+        "ok": False,
+        "error": "database_unreadable",
+    }
+    assert report["components"]["knowledge"] == "degraded"
