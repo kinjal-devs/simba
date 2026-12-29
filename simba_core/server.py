@@ -153,7 +153,7 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
             raw = self.rfile.read(length)
             value = json.loads(raw or b"{}")
             if not isinstance(value, dict):
-                raise ValueError("JSON body must be an object")
+                raise TypeError("JSON body must be an object")
             return value
 
         def _client_connected(self) -> bool:
@@ -301,13 +301,13 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                         "choices": [{"index": 0, "text": text, "finish_reason": "stop"}],
                     }
                 self._json(200, response)
-            except (ValueError, json.JSONDecodeError) as error:
+            except (ValueError, TypeError, json.JSONDecodeError) as error:
                 self._json(400, {"error": str(error)})
             except (BrokenPipeError, ConnectionError):
                 return
             except SimbaError as error:
                 self._json(500, {"error": str(error)})
-            except Exception as error:  # keep the server alive for unexpected request failures
+            except Exception as error:  # noqa: BLE001 - keep the server alive after request failures
                 self._json(500, {"error": f"internal server error: {error}"})
 
     return Handler
