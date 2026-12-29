@@ -1,5 +1,3 @@
-import os
-
 import pytest
 
 from simba_core.training.native_benchmark import benchmark_native_generation
