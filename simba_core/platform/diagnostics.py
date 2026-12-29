@@ -34,8 +34,13 @@ def diagnose(
         "memory": _check_sqlite(root / "memory.sqlite3"),
         "knowledge": _check_sqlite(root / "knowledge.sqlite3"),
     }
-    models = registry.list_models()
-    model_checks = {name: registry.verify(name) for name in sorted(models)}
+    try:
+        models = registry.list_models()
+        model_checks = {name: registry.verify(name) for name in sorted(models)}
+        registry_check = {"ok": True}
+    except (OSError, TypeError, ValueError):
+        model_checks = {}
+        registry_check = {"ok": False, "error": "registry_unreadable"}
     native_check = (
         {"status": "not_configured"}
         if native_library is None
@@ -52,6 +57,7 @@ def diagnose(
     checks_ok = (
         root.is_dir()
         and all(check.get("ok", False) for check in database_checks.values())
+        and registry_check["ok"]
         and all(check.get("ok", False) for check in model_checks.values())
         and native_check["status"] != "missing"
     )
@@ -62,6 +68,7 @@ def diagnose(
         "data_directory_exists": root.is_dir(),
         "free_disk_bytes": disk.free,
         "sqlite_databases": database_checks,
+        "model_registry": registry_check,
         "registered_models": model_checks,
         "native_library": native_check,
         "native_library_available": native_check["status"] == "available",
