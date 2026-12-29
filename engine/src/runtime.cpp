@@ -79,6 +79,39 @@ void apply_rope(Matrix& x, std::size_t seq, std::size_t heads, std::size_t head_
             }
 }
 
+std::string utf8_replace_invalid(const std::string& input) {
+    static constexpr char replacement[] = "\xEF\xBF\xBD";
+    std::string output;
+    output.reserve(input.size());
+    const auto* bytes = reinterpret_cast<const unsigned char*>(input.data());
+    std::size_t i = 0;
+    while (i < input.size()) {
+        const unsigned char lead = bytes[i];
+        if (lead <= 0x7F) { output.push_back(static_cast<char>(lead)); ++i; continue; }
+        std::size_t count = 0;
+        std::uint32_t codepoint = 0;
+        if (lead >= 0xC2 && lead <= 0xDF) { count = 2; codepoint = lead & 0x1F; }
+        else if (lead >= 0xE0 && lead <= 0xEF) { count = 3; codepoint = lead & 0x0F; }
+        else if (lead >= 0xF0 && lead <= 0xF4) { count = 4; codepoint = lead & 0x07; }
+        else { output.append(replacement, 3); ++i; continue; }
+        if (i + count > input.size()) { output.append(replacement, 3); break; }
+        std::size_t valid = 1;
+        for (; valid < count; ++valid) {
+            const unsigned char next = bytes[i + valid];
+            if ((next & 0xC0) != 0x80) break;
+            codepoint = (codepoint << 6) | (next & 0x3F);
+        }
+        if (valid != count) { output.append(replacement, 3); ++i; continue; }
+        const bool invalid = (count == 3 && codepoint < 0x800) ||
+            (count == 4 && codepoint < 0x10000) ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF) || codepoint > 0x10FFFF;
+        if (invalid) { output.append(replacement, 3); ++i; continue; }
+        output.append(input, i, count);
+        i += count;
+    }
+    return output;
+}
+
 }  // namespace
 
 Runtime Runtime::load(const std::string& path) {
@@ -166,7 +199,8 @@ std::vector<std::uint32_t> Runtime::encode(const std::string& text) const {
 std::string Runtime::decode(const std::vector<std::uint32_t>& ids) const {
     std::string output;
     for (const auto id : ids) {
-        if (id < 4) continue;
+        if (id < 3) continue;
+        if (id == 3) { output.append("\\xEF\\xBF\\xBD", 3); continue; }
         if (id >= token_bytes_.size() || token_bytes_[id].empty()) throw std::runtime_error("token ID out of range");
         output.append(reinterpret_cast<const char*>(token_bytes_[id].data()), token_bytes_[id].size());
     }
@@ -239,7 +273,7 @@ std::string Runtime::generate(const std::string& prompt, std::uint32_t max_new_t
         ids.push_back(best);
         if (best == 2) break;
     }
-    return decode(ids);
+    return utf8_replace_invalid(decode(ids));
 }
 
 }  // namespace simba
