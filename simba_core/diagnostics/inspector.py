@@ -60,8 +60,9 @@ def _missing_local_imports(
     path: Path, base: Path, tree: ast.AST, local_roots: set[str]
 ) -> list[Finding]:
     findings: list[Finding] = []
-    relative = path.relative_to(base).as_posix()
-    package_parts = list(relative.parent.parts)
+    relative_path = path.relative_to(base)
+    relative = relative_path.as_posix()
+    package_parts = list(relative_path.parent.parts)
     if not (path.parent / "__init__.py").exists():
         package_parts = []
 
