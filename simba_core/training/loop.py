@@ -73,7 +73,7 @@ def train_model(
     config: TrainingConfig | None = None,
     checkpoint_path: str | Path | None = None,
     resume_from: str | Path | None = None,
- ) -> list[dict[str, float | int | None]]:
+) -> list[dict[str, float | int | None]]:
     settings = config or TrainingConfig()
     torch.manual_seed(settings.seed)
     device = torch.device(settings.device)
@@ -102,6 +102,7 @@ def train_model(
         optimizer.load_state_dict(optimizer_state)
         start_epoch = int(payload.get("epoch", 0))
         step = int(payload.get("step", 0))
+
     history: list[dict[str, float | int | None]] = []
     for epoch in range(start_epoch + 1, settings.epochs + 1):
         model.train()
