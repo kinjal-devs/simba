@@ -9,6 +9,7 @@ from pathlib import Path
 from simba_core.diagnostics.history import record_report
 from simba_core.diagnostics.inspector import inspect_project, write_report
 from simba_core.diagnostics.investigator import investigate_report
+from simba_core.diagnostics.test_gaps import analyze_test_gaps
 from simba_core.diagnostics.verification import verify_in_temporary_workspace
 
 
@@ -19,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--history", default=".simba/diagnostics/history.json")
     parser.add_argument("--verify", action="store_true", help="Run pytest in a disposable copy")
     parser.add_argument("--investigate", action="store_true", help="Explain findings and test failures")
+    parser.add_argument("--test-gaps", action="store_true", help="Analyze likely missing tests")
     parser.add_argument("--timeout", type=int, default=300)
     return parser
 
@@ -33,6 +35,8 @@ def main() -> int:
         report["verification"] = verify_in_temporary_workspace(
             root, timeout_seconds=args.timeout
         )
+    if args.test_gaps:
+        report["test_gap_analysis"] = analyze_test_gaps(root)
     if args.investigate:
         report["investigation"] = investigate_report(
             report, history_path=root / args.history
