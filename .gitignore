@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+
+# CMake / native builds
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+Testing/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local datasets, checkpoints and model artifacts
+data/raw/*
+data/processed/*
+model/checkpoints/*
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.simba
+
+# Keep directory documentation/manifests tracked
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!model/checkpoints/.gitkeep
