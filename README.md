@@ -6,6 +6,7 @@ SIMBA is a zero-budget project to build a language-model stack: tokenizer, train
 
 - M0 foundation, M1 byte-level BPE tokenizer and M2 PyTorch Transformer/training are implemented.
 - Self-diagnostics are implemented and locally verified.
+- A standalone, standard-library-only deterministic evidence verifier and its smoke tests are implemented on the `feat/deterministic-verification` branch; test execution and worker integration are pending.
 - M3/M4 now have an integrated FP32 vertical slice: checkpoint + tokenizer export to a self-contained `.simba` file, strict C++ loading, byte-BPE tokenization, Transformer inference and greedy generation.
 - FP16/Q8 quantization, KV cache, SIMD optimization and transport/client integration remain future work.
 - No useful general-purpose SIMBA model has been trained yet. Tiny tests validate engineering correctness, not language quality.
@@ -47,6 +48,14 @@ The v1 format currently supports FP32 only. FP16 and Q8 require a versioned stor
 
 - Read-only project inspection, local import checks, test-gap heuristics and disposable-workspace dynamic coverage.
 - Diagnostics do not automatically modify source files.
+
+### Deterministic evidence verification
+
+- Local Python gate for structured model claims; no additional model, network call or runtime dependency.
+- Validates JSON/schema, trusted evidence IDs, exact quotations, typed fact keys/values and canonical statements.
+- Fails closed for missing, malformed, stale, superseded, untrusted or unsupported evidence; flags conflicting trusted facts.
+- This is a typed-fact verifier, not a general natural-language entailment engine. The current repository has no conversational worker pipeline, so integration is not yet implemented.
+- See `docs/architecture/deterministic-verification.md` for the evidence contract, API and limitations.
 
 ## Install and test (Termux)
 
