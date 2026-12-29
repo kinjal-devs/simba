@@ -23,7 +23,7 @@ class ModelRegistry:
         except (OSError, json.JSONDecodeError) as exc:
             raise ValueError("model registry manifest is unreadable") from exc
         if not isinstance(value, dict):
-            raise ValueError("model registry manifest must be an object")
+            raise TypeError("model registry manifest must be an object")
         return value
 
     def _write(self, value: dict[str, Any]) -> None:
