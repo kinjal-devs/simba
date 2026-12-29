@@ -1,0 +1,45 @@
+# SIMBA Native Runtime (M3 + M4)
+
+## Current vertical slice
+
+SIMBA now has a connected FP32 reference path:
+
+1. Train a decoder-only Transformer in PyTorch.
+2. Export the checkpoint plus matching byte-BPE merge table into one self-contained .simba file.
+3. Load and validate that file in the standalone C++17 runtime.
+4. Run the same Transformer operations and greedily generate tokens.
+
+The C++ runtime implements token embedding, RMSNorm, RoPE, grouped-query causal attention, SwiGLU, residual connections and vocabulary logits. It includes a byte-level BPE encoder/decoder and does not link to Python or PyTorch.
+
+## Build on Termux
+
+Install the native compiler and CMake using Termux packages, then from the repository root:
+
+```sh
+pkg install clang cmake make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 2
+```
+
+## Export and run
+
+After training a checkpoint with a tokenizer whose vocabulary matches the model:
+
+```sh
+python -m simba_core.export.binary artifacts/simba_checkpoint.pt --tokenizer artifacts/simba_tokenizer.json --output artifacts/model.simba
+./build/simba-generate artifacts/model.simba "Hello" 32
+```
+
+For raw logits from token IDs:
+
+```sh
+./build/simba-logits artifacts/model.simba 76 73 77 68 69
+```
+
+## Numerical acceptance
+
+The CI native parity test exports a deterministic tiny PyTorch model, runs the C++ logits executable on the same token IDs, and compares logits with PyTorch within FP32 tolerance. This is the cross-language correctness gate for the reference engine.
+
+## Scope and limitations
+
+Version 1 stores FP32 weights only. FP16 and Q8 are not yet implemented; they are intentionally deferred until FP32 parity is stable. The C++ engine currently recomputes the full context for every generated token and has no KV cache, SIMD kernels, memory mapping, or sampling controls. This is a correctness-first scalar engine, not yet a performance-optimized mobile runtime.
