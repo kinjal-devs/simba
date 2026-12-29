@@ -109,7 +109,12 @@ def audit_dataset(
         "split_overlap": overlap,
         "tokenizer": tokenizer_report,
         "warnings": warnings,
-        "passed": not any(overlap.values()) and (tokenizer_report is None or tokenizer_report["roundtrip_all_documents"]),
+        "passed": (
+            bool(splits.validation)
+            and bool(splits.test)
+            and not any(overlap.values())
+            and (tokenizer_report is None or tokenizer_report["roundtrip_all_documents"])
+        ),
     }
 
 
