@@ -155,7 +155,19 @@ def main() -> None:
     generated = generated_result.stdout.removesuffix("\n")
     generated.encode("utf-8", errors="strict")
     if generated != expected_text:
-        raise AssertionError("cached native generation differs from the PyTorch reference")
+        actual_ids = tokenizer.encode(generated)
+        expected_ids = reference_ids
+        mismatch = next(
+            (i for i, (left, right) in enumerate(zip(actual_ids, expected_ids)) if left != right),
+            min(len(actual_ids), len(expected_ids)),
+        )
+        raise AssertionError(
+            "cached native generation differs from the PyTorch reference: "
+            f"first_token_mismatch={mismatch}, "
+            f"native_ids={actual_ids[max(0, mismatch - 3):mismatch + 5]}, "
+            f"reference_ids={expected_ids[max(0, mismatch - 3):mismatch + 5]}, "
+            f"native_text={generated!r}, reference_text={expected_text!r}"
+        )
     print(
         "Python/C++ parity: PASS "
         f"(vocab={config.vocab_size}, layers={config.n_layers}, "
