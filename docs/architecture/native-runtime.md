@@ -43,3 +43,16 @@ The CI native parity test exports a deterministic tiny PyTorch model, runs the C
 ## Scope and limitations
 
 Version 1 stores FP32 weights only. FP16 and Q8 are not yet implemented; they are intentionally deferred until FP32 parity is stable. The C++ engine currently recomputes the full context for every generated token and has no KV cache, SIMD kernels, memory mapping, or sampling controls. This is a correctness-first scalar engine, not yet a performance-optimized mobile runtime.
+
+## Tokenizer parity and UTF-8 output
+
+The native `simba-tokenizer` utility exposes the runtime's tokenizer for parity checks:
+
+```sh
+./build/simba-tokenizer artifacts/model.simba encode "SIMBA — नमस्ते 🙂"
+./build/simba-tokenizer artifacts/model.simba decode 0 1 2 3 83 73
+```
+
+The `encode` mode prints token IDs. The `decode` mode prints the exact decoded bytes as hexadecimal, so tests can compare byte-for-byte with Python without terminal encoding changing the result. Special-token behavior matches the Python tokenizer: PAD/BOS/EOS are skipped and UNK emits the UTF-8 replacement character.
+
+Raw `Runtime::decode` intentionally preserves arbitrary bytes. The user-facing `Runtime::generate` path validates the completed byte stream and replaces malformed or incomplete UTF-8 sequences with U+FFFD. Validation happens after generation, so a multi-byte character split across token boundaries is not prematurely damaged.
