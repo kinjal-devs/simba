@@ -12,8 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 import typing
+from pathlib import Path
 
 
 _FAILURE_HEADER = re.compile(r"^_{3,} (.+?) _{3,}$", re.MULTILINE)
@@ -58,7 +58,7 @@ def _extract_failures(output: str, workspace: Path) -> list[dict[str, typing.Any
 
 def verify_in_temporary_workspace(
     root: str | Path, *, timeout_seconds: int = 300
-) -> dict[str, Any]:
+) -> dict[str, typing.Any]:
     """Copy source/tests/config to temp and run pytest; return structured failure locations."""
     base = Path(root).resolve()
     if timeout_seconds <= 0:
