@@ -11,7 +11,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from simba_core.model import SIMBATransformer
-from simba_core.training.checkpoint import load_checkpoint, save_checkpoint
+from simba_core.training.checkpoint import load_checkpoint, restore_rng_state, save_checkpoint
 
 
 @dataclass(frozen=True)
@@ -26,8 +26,13 @@ class TrainingConfig:
     device: str = "cpu"
 
     def __post_init__(self) -> None:
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (self.epochs, self.batch_size, self.seed)):
+            raise TypeError("epochs, batch_size, and seed must be integers")
         if self.epochs <= 0 or self.batch_size <= 0:
             raise ValueError("epochs and batch_size must be positive")
+        numeric = (self.learning_rate, self.weight_decay, self.gradient_clip, self.min_learning_rate_ratio)
+        if not all(math.isfinite(value) for value in numeric):
+            raise ValueError("training numeric settings must be finite")
         if self.learning_rate <= 0 or self.gradient_clip <= 0:
             raise ValueError("learning_rate and gradient_clip must be positive")
         if self.weight_decay < 0:
@@ -66,17 +71,26 @@ def train_one_step(
 
 @torch.no_grad()
 def evaluate_loss(model: SIMBATransformer, loader: DataLoader) -> float | None:
+    """Return token-weighted mean loss without changing the model's mode."""
+    was_training = model.training
     model.eval()
-    losses: list[float] = []
+    weighted_loss = 0.0
+    token_count = 0
     device = next(model.parameters()).device
-    for inputs, targets in loader:
-        inputs = inputs.to(device)
-        targets = targets.to(device)
-        _, loss = model(inputs, targets)
-        if loss is not None:
-            losses.append(float(loss.cpu()))
-    return sum(losses) / len(losses) if losses else None
-
+    try:
+        for inputs, targets in loader:
+            inputs, targets = inputs.to(device), targets.to(device)
+            count = int((targets != -100).sum().item())
+            if not count:
+                continue
+            _, loss = model(inputs, targets)
+            if loss is None or not torch.isfinite(loss):
+                raise RuntimeError("evaluation produced a non-finite loss")
+            weighted_loss += float(loss.cpu()) * count
+            token_count += count
+    finally:
+        model.train(was_training)
+    return weighted_loss / token_count if token_count else None
 
 def train_model(
     model: SIMBATransformer,
@@ -86,6 +100,7 @@ def train_model(
     config: TrainingConfig | None = None,
     checkpoint_path: str | Path | None = None,
     resume_from: str | Path | None = None,
+    data_fingerprint: str | None = None,
 ) -> list[dict[str, float | int | None]]:
     settings = config or TrainingConfig()
     torch.manual_seed(settings.seed)
@@ -118,6 +133,9 @@ def train_model(
         restored, payload = load_checkpoint(resume_from, map_location=device)
         if restored.config != model.config:
             raise ValueError("resume checkpoint model configuration does not match")
+        saved_fingerprint = payload.get("data_fingerprint")
+        if data_fingerprint is not None and saved_fingerprint not in (None, data_fingerprint):
+            raise ValueError("resume checkpoint dataset fingerprint does not match")
         model.load_state_dict(restored.state_dict(), strict=True)
         optimizer_state = payload.get("optimizer_state")
         if not isinstance(optimizer_state, dict):
@@ -128,6 +146,7 @@ def train_model(
             scheduler.load_state_dict(scheduler_state)
         start_epoch = int(payload.get("epoch", 0))
         step = int(payload.get("step", 0))
+        restore_rng_state(payload)
 
     history: list[dict[str, float | int | None]] = []
     for epoch in range(start_epoch + 1, settings.epochs + 1):
@@ -164,5 +183,6 @@ def train_model(
                 scheduler=scheduler,
                 epoch=epoch,
                 step=step,
+                data_fingerprint=data_fingerprint,
             )
     return history
