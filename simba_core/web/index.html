@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>SIMBA Local</title>
+<style>
+:root{font:16px system-ui,sans-serif;color-scheme:dark;background:#10141b;color:#edf2f7}
+body{max-width:850px;margin:0 auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+small,#status{color:#9fb0c2}
+#messages{min-height:50vh;border:1px solid #344255;border-radius:12px;padding:16px;margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.message{margin:0 0 18px}.role{font-size:.8rem;color:#8eb8e8;text-transform:uppercase}
+textarea{box-sizing:border-box;width:100%;min-height:90px;padding:12px;border-radius:10px;border:1px solid #53657a;background:#18212c;color:inherit;font:inherit}
+button{padding:10px 16px;border:0;border-radius:9px;background:#8eb8e8;color:#10141b;font-weight:650}
+button:disabled{opacity:.5}form{display:grid;gap:10px}.controls{display:flex;gap:10px;align-items:center}
+</style>
+</head>
+<body>
+<header><div><h1>SIMBA Local</h1><small>Runs against your local SIMBA model. No cloud API.</small></div><span id="status">Checking…</span></header>
+<div id="messages" aria-live="polite"></div>
+<form id="form">
+<textarea id="prompt" placeholder="Message SIMBA…" required></textarea>
+<div class="controls"><label>Max tokens <input id="tokens" type="number" min="1" max="1024" value="96"></label><button id="send" type="submit">Generate</button><button id="stop" type="button" disabled>Stop</button></div>
+</form>
+<script>
+const statusEl=document.querySelector("#status"),messages=document.querySelector("#messages"),form=document.querySelector("#form"),promptEl=document.querySelector("#prompt"),send=document.querySelector("#send"),stop=document.querySelector("#stop");
+let controller=null;
+function addMessage(role,text){const box=document.createElement("div");box.className="message";const label=document.createElement("div");label.className="role";label.textContent=role;const body=document.createElement("div");body.textContent=text;box.append(label,body);messages.append(box);return body}
+async function health(){try{const r=await fetch("/health");const d=await r.json();statusEl.textContent=d.status==="ok"?"Online · "+d.model:"Unavailable"}catch{statusEl.textContent="Offline"}}
+form.addEventListener("submit",async event=>{event.preventDefault();const prompt=promptEl.value.trim();if(!prompt)return;const limit=Math.max(1,Math.min(1024,Number(document.querySelector("#tokens").value)||96));addMessage("You",prompt);const output=addMessage("SIMBA","");controller=new AbortController();send.disabled=true;stop.disabled=false;try{const response=await fetch("/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:[{role:"user",content:prompt}],max_tokens:limit,stream:true}),signal:controller.signal});if(!response.ok)throw new Error(await response.text());const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="";while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const events=buffer.split("\n\n");buffer=events.pop()||"";for(const event of events){for(const line of event.split("\n")){if(!line.startsWith("data: "))continue;const raw=line.slice(6);if(raw==="[DONE]")continue;try{const data=JSON.parse(raw);output.textContent+=data.choices?.[0]?.delta?.content||""}catch{}}}}}catch(error){if(error.name!=="AbortError")output.textContent+="\n[Error] "+error.message;else output.textContent+="\n[Cancelled]"}finally{controller=null;send.disabled=false;stop.disabled=true;promptEl.focus()}});
+stop.addEventListener("click",()=>controller?.abort());health();
+</script>
+</body>
+</html>
