@@ -10,6 +10,7 @@ from simba_core.training.corpus import load_documents, split_documents
 from simba_core.training.m6 import evaluate_model, write_evaluation_report
 from simba_core.training.pipeline import build_tokenized_splits
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate a SIMBA checkpoint on held-out data.")
     parser.add_argument("checkpoint", type=Path)

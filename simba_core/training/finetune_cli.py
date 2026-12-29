@@ -9,6 +9,7 @@ from simba_core.training.checkpoint import load_checkpoint
 from simba_core.training.loop import TrainingConfig, train_model
 from simba_core.training.m6 import InstructionDataset
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fine-tune a SIMBA checkpoint on local JSONL.")
     parser.add_argument("checkpoint", type=Path)

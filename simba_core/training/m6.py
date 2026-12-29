@@ -15,6 +15,7 @@ from torch.utils.data import DataLoader, Dataset
 from simba_core.model import SIMBATransformer
 from simba_core.tokenizer import BOS_ID, EOS_ID, PAD_ID, Tokenizer
 
+
 def evaluate_model(model: SIMBATransformer, dataset: Dataset, *, batch_size: int = 8, device: str | torch.device = "cpu") -> dict[str, int | float | None]:
     """Evaluate without gradients; aggregate by supervised token count."""
     if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
