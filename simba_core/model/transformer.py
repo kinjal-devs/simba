@@ -62,12 +62,13 @@ class CausalSelfAttention(nn.Module):
             key = key.repeat_interleave(repeats, dim=1)
             val = val.repeat_interleave(repeats, dim=1)
 
-        scores = (query @ key.transpose(-2, -1)) * (self.head_dim**-0.5)
-        causal = torch.ones(length, length, device=value.device, dtype=torch.bool).tril()
-        scores = scores.masked_fill(~causal, torch.finfo(scores.dtype).min)
-        weights = F.softmax(scores.float(), dim=-1).to(dtype=scores.dtype)
-        weights = self.attention_dropout(weights)
-        attended = weights @ val
+        attended = F.scaled_dot_product_attention(
+            query,
+            key,
+            val,
+            dropout_p=self.attention_dropout.p if self.training else 0.0,
+            is_causal=True,
+        )
         attended = attended.transpose(1, 2).contiguous().view(batch, length, -1)
         return self.out_proj(attended)
 
