@@ -19,11 +19,13 @@ train = [
 dev = [
   "pytest>=8,<10",
   "ruff>=0.6,<1",
+  "tomli>=2; python_version < '3.11'",
 ]
 
 [project.scripts]
 simba-tokenizer-train = "simba_core.tokenizer.cli:main"
 simba-train = "simba_core.training.cli:main"
+simba-diagnose = "simba_core.diagnostics.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["simba_core*"]
