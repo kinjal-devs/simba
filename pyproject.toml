@@ -33,6 +33,7 @@ simba-export = "simba_core.export.binary:main"
 simba-diagnose = "simba_core.diagnostics.cli:main"
 simba-serve = "simba_core.server:main"
 simba-bundle = "simba_core.bundle:main"
+simba-platform-diagnose = "simba_core.platform.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["simba_core*"]
