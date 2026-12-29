@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -108,22 +109,22 @@ def test_server_rejects_oversized_request_body() -> None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        url = f"http://127.0.0.1:{server.server_port}/generate"
-        request = urllib.request.Request(
-            url, data=b"x" * 1_048_577, method="POST",
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            urllib.request.urlopen(request, timeout=3)
-            raise AssertionError("oversized body unexpectedly accepted")
-        except urllib.error.HTTPError as error:
-            assert error.code == 400
-            assert b"1 MiB" in error.read()
+        with socket.create_connection(("127.0.0.1", server.server_port), timeout=3) as client:
+            request = (
+                "POST /generate HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{server.server_port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Content-Length: 1048577\r\n"
+                "Connection: close\r\n\r\n"
+            )
+            client.sendall(request.encode("ascii"))
+            response = client.recv(4096).decode("utf-8", errors="replace")
+        assert "400" in response.splitlines()[0]
+        assert "1 MiB" in response
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
-
 
 def test_remote_server_requires_bearer_token() -> None:
     server = ThreadingHTTPServer(
