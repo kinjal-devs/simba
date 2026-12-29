@@ -8,6 +8,7 @@ statement in a trusted evidence record.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from typing import Any
@@ -45,6 +46,25 @@ def _parse_time(value: Any) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _is_json_scalar(value: Any) -> bool:
+    return type(value) in _SCALAR_TYPES and not (
+        type(value) is float and not math.isfinite(value)
+    )
 
 
 def _same_value(left: Any, right: Any) -> bool:
@@ -90,7 +110,7 @@ def _load_evidence(
                 not isinstance(fact, Mapping)
                 or not isinstance(fact.get("key"), str)
                 or not fact.get("key")
-                or type(fact.get("value")) not in _SCALAR_TYPES
+                or not _is_json_scalar(fact.get("value"))
                 or not isinstance(fact.get("statement"), str)
                 or not fact.get("statement").strip()
             ):
@@ -100,6 +120,9 @@ def _load_evidence(
     active: dict[str, Mapping[str, Any]] = {}
     for evidence_id, block in evidence_by_id.items():
         if block.get("trust") not in trusted_levels:
+            continue
+        observed_at = _parse_time(block.get("observed_at"))
+        if observed_at is None or observed_at > now:
             continue
         if block.get("superseded_by"):
             continue
@@ -133,13 +156,18 @@ def verify_response(
     if not isinstance(raw_model_output, str):
         return _result("UNKNOWN", reason="INVALID_JSON")
     try:
-        candidate = json.loads(raw_model_output)
-    except (json.JSONDecodeError, TypeError):
+        candidate = json.loads(
+            raw_model_output,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (json.JSONDecodeError, TypeError, ValueError):
         return _result("UNKNOWN", reason="INVALID_JSON")
     if not isinstance(candidate, dict):
         return _result("UNKNOWN", reason="INVALID_SCHEMA")
     if (
-        candidate.get("status") not in _ALLOWED_CANDIDATE_STATUSES
+        not isinstance(candidate.get("status"), str)
+        or candidate.get("status") not in _ALLOWED_CANDIDATE_STATUSES
         or not isinstance(candidate.get("answer"), str)
         or not isinstance(candidate.get("claims"), list)
     ):
@@ -178,7 +206,7 @@ def verify_response(
             not isinstance(claim.get("text"), str)
             or not isinstance(claim.get("fact_key"), str)
             or not claim.get("fact_key")
-            or type(claim.get("value")) not in _SCALAR_TYPES
+            or not _is_json_scalar(claim.get("value"))
             or not isinstance(claim.get("evidence_ids"), list)
             or not claim["evidence_ids"]
             or any(not isinstance(item, str) for item in claim["evidence_ids"])
