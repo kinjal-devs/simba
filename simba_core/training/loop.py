@@ -1,0 +1,117 @@
+"""Minimal CPU/GPU training and evaluation loop."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+import torch
+from torch.utils.data import DataLoader
+
+from simba_core.model import SIMBATransformer
+from simba_core.training.checkpoint import save_checkpoint
+
+
+@dataclass(frozen=True)
+class TrainingConfig:
+    epochs: int = 1
+    batch_size: int = 8
+    learning_rate: float = 3e-4
+    weight_decay: float = 0.1
+    gradient_clip: float = 1.0
+    seed: int = 42
+    device: str = "cpu"
+
+    def __post_init__(self) -> None:
+        if self.epochs <= 0 or self.batch_size <= 0:
+            raise ValueError("epochs and batch_size must be positive")
+        if self.learning_rate <= 0 or self.gradient_clip <= 0:
+            raise ValueError("learning_rate and gradient_clip must be positive")
+        if self.weight_decay < 0:
+            raise ValueError("weight_decay cannot be negative")
+
+
+def train_one_step(
+    model: SIMBATransformer,
+    batch: tuple[torch.Tensor, torch.Tensor],
+    optimizer: torch.optim.Optimizer,
+    *,
+    gradient_clip: float = 1.0,
+) -> float:
+    model.train()
+    inputs, targets = (item.to(next(model.parameters()).device) for item in batch)
+    optimizer.zero_grad(set_to_none=True)
+    _, loss = model(inputs, targets)
+    if loss is None:
+        raise RuntimeError("model did not return a training loss")
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), gradient_clip)
+    optimizer.step()
+    return float(loss.detach().cpu())
+
+
+@torch.no_grad()
+def evaluate_loss(model: SIMBATransformer, loader: DataLoader) -> float | None:
+    model.eval()
+    losses: list[float] = []
+    for inputs, targets in loader:
+        inputs = inputs.to(next(model.parameters()).device)
+        targets = targets.to(next(model.parameters()).device)
+        _, loss = model(inputs, targets)
+        if loss is not None:
+            losses.append(float(loss.cpu()))
+    return sum(losses) / len(losses) if losses else None
+
+
+def train_model(
+    model: SIMBATransformer,
+    train_dataset: torch.utils.data.Dataset,
+    validation_dataset: torch.utils.data.Dataset | None = None,
+    *,
+    config: TrainingConfig | None = None,
+    checkpoint_path: str | Path | None = None,
+) -> list[dict[str, float | int | None]]:
+    settings = config or TrainingConfig()
+    torch.manual_seed(settings.seed)
+    device = torch.device(settings.device)
+    model.to(device)
+    train_loader = DataLoader(train_dataset, batch_size=settings.batch_size, shuffle=True)
+    validation_loader = (
+        DataLoader(validation_dataset, batch_size=settings.batch_size)
+        if validation_dataset is not None
+        else None
+    )
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=settings.learning_rate,
+        weight_decay=settings.weight_decay,
+    )
+    history: list[dict[str, float | int | None]] = []
+    step = 0
+    for epoch in range(1, settings.epochs + 1):
+        model.train()
+        batch_losses: list[float] = []
+        for batch in train_loader:
+            batch_losses.append(
+                train_one_step(model, batch, optimizer, gradient_clip=settings.gradient_clip)
+            )
+            step += 1
+        if not batch_losses:
+            raise ValueError("training dataset produced no batches")
+        validation_loss = (
+            evaluate_loss(model, validation_loader) if validation_loader is not None else None
+        )
+        history.append(
+            {
+                "epoch": epoch,
+                "step": step,
+                "train_loss": sum(batch_losses) / len(batch_losses),
+                "validation_loss": validation_loss,
+            }
+        )
+        if checkpoint_path is not None:
+            save_checkpoint(
+                checkpoint_path, model, optimizer=optimizer, epoch=epoch, step=step
+            )
+    return history
