@@ -51,7 +51,7 @@ The v1 format currently supports FP32 only. FP16 and Q8 require a versioned stor
 
 ### Deterministic evidence verification
 
-- Local Python gate for structured model claims; no additional model, network call or runtime dependency.
+- Standard-library prompt builder plus local Python gate for structured model claims; no additional model, network call or runtime dependency.
 - Validates JSON/schema, trusted evidence IDs, exact quotations, typed fact keys/values and canonical statements.
 - Fails closed for missing, malformed, stale, superseded, untrusted or unsupported evidence; flags conflicting trusted facts.
 - This is a typed-fact verifier, not a general natural-language entailment engine. The current repository has no conversational worker pipeline, so integration is not yet implemented.
