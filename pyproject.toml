@@ -20,6 +20,7 @@ dev = ["pytest>=8,<10", "ruff>=0.6,<1", "coverage>=7.6,<8", "tomli>=2; python_ve
 simba-tokenizer-train = "simba_core.tokenizer.cli:main"
 simba-train = "simba_core.training.cli:main"
 simba-prepare-data = "simba_core.training.corpus_cli:main"
+simba-tokenize-data = "simba_core.training.pipeline_cli:main"
 simba-export = "simba_core.export.binary:main"
 simba-diagnose = "simba_core.diagnostics.cli:main"
 simba-serve = "simba_core.server:main"
