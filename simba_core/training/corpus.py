@@ -178,10 +178,12 @@ def build_manifest(
 ) -> dict[str, object]:
     """Build a stable, JSON-serializable dataset provenance manifest."""
     groups = {"train": splits.train, "validation": splits.validation, "test": splits.test}
-    all_documents = [document for group in groups.values() for document in group]
-    digest = hashlib.sha256(
-        "\n".join(sorted(document.sha256 for document in all_documents)).encode("ascii")
-    ).hexdigest()
+    fingerprint_rows = [
+        f"{name}:{document.sha256}"
+        for name, group in groups.items()
+        for document in sorted(group, key=lambda item: item.sha256)
+    ]
+    digest = hashlib.sha256("\n".join(fingerprint_rows).encode("ascii")).hexdigest()
     return {
         "format": "simba-dataset-manifest",
         "version": 1,
