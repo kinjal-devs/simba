@@ -64,6 +64,21 @@ def test_platform_runtime_composes_local_components(tmp_path):
     assert results[0]["citation"] == "source-a#chunk-0"
     assert runtime.multimodal.adapter_count == 0
 
+    responses = iter([
+        {"tool_call": {"name": "calculator", "arguments": {"expression": "6 * 7"}}},
+        {"content": "42"},
+    ])
+    agent = runtime.create_agent(lambda _messages: next(responses))
+    result = agent.run("Calculate six times seven")
+    assert result["status"] == "complete"
+    assert result["content"] == "42"
+    assert result["trace"][0]["result"] == 42
+
+    runtime.memory.put("last_task", {"status": "complete"})
+    restarted = PlatformRuntime(tmp_path / "data", "user-1")
+    assert restarted.memory.get("last_task") == {"status": "complete"}
+    assert restarted.knowledge.search("local retrieval")[0]["citation"] == "source-a#chunk-0"
+
 
 def test_platform_health_checks_databases_and_optional_native_library(tmp_path):
     runtime = PlatformRuntime(tmp_path / "data", "user-1")
