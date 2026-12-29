@@ -138,7 +138,7 @@ def summarize_capability_tasks(
         if not isinstance(task, str) or not task.strip():
             raise ValueError(f"benchmark result {index} has an invalid task")
         if not isinstance(exact, bool):
-            raise ValueError(f"benchmark result {index} has an invalid exact_match")
+            raise TypeError(f"benchmark result {index} has an invalid exact_match")
         if isinstance(f1, bool) or not isinstance(f1, (int, float)) or not math.isfinite(f1) or not 0 <= f1 <= 1:
             raise ValueError(f"benchmark result {index} has an invalid token_f1")
         groups.setdefault(task.strip().casefold(), []).append((float(exact), float(f1)))
