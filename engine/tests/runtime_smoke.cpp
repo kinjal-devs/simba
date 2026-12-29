@@ -13,6 +13,22 @@ int main(int argc, char** argv) {
         if (model.config().vocab_size < 260) return 1;
         const auto ids = model.encode("SIMBA — cache");
         if (ids.empty()) return 1;
+        std::string streamed;
+        if (!model.generate_stream("SIMBA", 8, [&streamed](const std::string& chunk) {
+                streamed += chunk;
+                return true;
+            })) return 1;
+        const std::string complete = model.generate("SIMBA", 8);
+        if (complete.rfind("SIMBA", 0) != 0 || complete.substr(5) != streamed) return 1;
+
+        bool callback_called = false;
+        const bool completed_after_cancel = model.generate_stream("SIMBA", 8,
+            [&callback_called](const std::string&) {
+                callback_called = true;
+                return false;
+            });
+        if (callback_called && completed_after_cancel) return 1;
+
         for (std::size_t length = 1; length <= ids.size(); ++length) {
             const std::vector<std::uint32_t> prefix(ids.begin(), ids.begin() + static_cast<std::ptrdiff_t>(length));
             const auto reference = model.logits(prefix);
