@@ -73,6 +73,7 @@ class NativeModel:
 class ModelManager:
     def __init__(self, model: NativeModel) -> None:
         self._model = model
+        self._retired: list[NativeModel] = []
         self._lock = threading.RLock()
 
     def acquire(self) -> NativeModel:
@@ -84,11 +85,14 @@ class ModelManager:
         with self._lock:
             previous = self._model
             self._model = replacement
-        previous.close()
+            self._retired.append(previous)
 
     def close(self) -> None:
         with self._lock:
             self._model.close()
+            for retired in self._retired:
+                retired.close()
+            self._retired.clear()
 
 
 def _message_prompt(messages: list[dict[str, Any]]) -> str:
@@ -112,7 +116,7 @@ def _chunks(text: str, size: int = 24):
         yield text[offset : offset + size]
 
 
-def create_handler(manager: ModelManager, library_path: str, admin_token: str | None):
+def create_handler(manager: ModelManager, library_path: str, admin_token: str | None, require_auth: bool = False):
     class Handler(BaseHTTPRequestHandler):
         server_version = "SIMBA/0.1"
 
@@ -152,7 +156,16 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
             self.end_headers()
 
+        def _authorized(self) -> bool:
+            if not require_auth:
+                return True
+            supplied = self.headers.get("Authorization", "").removeprefix("Bearer ")
+            return admin_token is not None and secrets.compare_digest(supplied, admin_token)
+
         def do_GET(self) -> None:
+            if not self._authorized():
+                self._json(401, {"error": "bearer token required"})
+                return
             if self.path in ("/", "/index.html"):
                 page = Path(__file__).parent / "web" / "index.html"
                 if not page.is_file():
@@ -177,6 +190,9 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
             self._json(404, {"error": "not found"})
 
         def do_POST(self) -> None:
+            if not self._authorized():
+                self._json(401, {"error": "bearer token required"})
+                return
             try:
                 payload = self._body()
                 if self.path == "/admin/reload":
@@ -199,8 +215,8 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                     prompt = _message_prompt(payload.get("messages", []))
                 else:
                     prompt = payload.get("prompt", "")
-                if not isinstance(prompt, str):
-                    raise ValueError("prompt must be a string")
+                if not isinstance(prompt, str) or "\\x00" in prompt:
+                    raise ValueError("prompt must be a string without NUL bytes")
                 max_tokens = int(payload.get("max_new_tokens", payload.get("max_tokens", 64)))
                 if max_tokens < 0 or max_tokens > 1024:
                     raise ValueError("max_tokens must be between 0 and 1024")
@@ -288,8 +304,9 @@ def main() -> None:
         parser.error("remote binding requires --admin-token")
     model = NativeModel(args.library, args.model)
     manager = ModelManager(model)
+    remote = args.host not in ("127.0.0.1", "localhost", "::1")
     server = ThreadingHTTPServer((args.host, args.port), create_handler(
-        manager, args.library, args.admin_token
+        manager, args.library, args.admin_token, require_auth=remote
     ))
     print(f"SIMBA API ready: http://{args.host}:{args.port}")
     try:
@@ -297,7 +314,6 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nStopping SIMBA API...")
     finally:
-        server.shutdown()
         server.server_close()
         manager.close()
 
