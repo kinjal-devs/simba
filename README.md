@@ -75,6 +75,14 @@ cmake --build build --parallel 2
 For a complete small Termux training walkthrough using the included seed corpus, see [First trained SIMBA demonstration model](docs/training/first-model.md). This produces a limited demo model, not a general-purpose assistant.
 
 
+Prepare a reproducible dataset manifest from local TXT, JSON or JSONL files:
+
+```sh
+simba-prepare-data data/corpus --manifest artifacts/dataset-manifest.json --validation-fraction 0.05 --test-fraction 0.05
+```
+
+See [M6.1 dataset preparation](docs/training/m6-dataset-pipeline.md) for supported formats and guarantees.
+
 Train a tokenizer from UTF-8 text files:
 
 ```sh
