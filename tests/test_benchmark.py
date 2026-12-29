@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+pytest.importorskip("torch")
+
 from simba_core.training.benchmark import load_benchmark, _token_f1
 
 
