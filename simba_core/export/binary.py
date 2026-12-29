@@ -9,8 +9,8 @@ from typing import BinaryIO
 
 import torch
 
-from simba_core.training.checkpoint import load_checkpoint
 from simba_core.tokenizer import Tokenizer
+from simba_core.training.checkpoint import load_checkpoint
 
 MAGIC = b"SIMBA01\0"
 VERSION = 1
@@ -23,16 +23,19 @@ def _write_u32(stream: BinaryIO, value: int) -> None:
 def _write_tensor(stream: BinaryIO, name: str, tensor: torch.Tensor) -> None:
     encoded = name.encode("utf-8")
     value = tensor.detach().to(device="cpu", dtype=torch.float32).contiguous()
-    if len(encoded) > 65535 or value.ndim > 8:
-        raise ValueError(f"tensor metadata is too large: {name}")
+    if len(encoded) > 65535 or value.ndim == 0 or value.ndim > 8:
+        raise ValueError(f"unsupported tensor metadata: {name}")
     stream.write(struct.pack("<H", len(encoded)))
     stream.write(encoded)
     stream.write(struct.pack("<B", value.ndim))
     for dimension in value.shape:
         _write_u32(stream, int(dimension))
-    raw = value.numpy().astype("<f4", copy=False).tobytes(order="C")
-    stream.write(struct.pack("<Q", len(raw)))
-    stream.write(raw)
+    flat = value.reshape(-1).tolist()
+    byte_count = len(flat) * 4
+    stream.write(struct.pack("<Q", byte_count))
+    for start in range(0, len(flat), 8192):
+        chunk = flat[start : start + 8192]
+        stream.write(struct.pack(f"<{len(chunk)}f", *chunk))
 
 
 def export_checkpoint(checkpoint_path: str | Path, tokenizer_path: str | Path, output_path: str | Path) -> Path:
