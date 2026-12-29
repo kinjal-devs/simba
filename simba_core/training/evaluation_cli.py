@@ -25,6 +25,8 @@ def main() -> None:
     args = parser.parse_args()
     model, _ = load_checkpoint(args.checkpoint, map_location=args.device)
     tokenizer = Tokenizer.load(args.tokenizer)
+    if tokenizer.vocab_size != model.config.vocab_size:
+        raise SystemExit("tokenizer vocabulary does not match checkpoint model")
     documents, blanks = load_documents([args.corpus])
     splits = split_documents(documents, validation_fraction=args.validation_fraction, test_fraction=args.test_fraction, blank_records_removed=blanks)
     tokens = build_tokenized_splits(splits, tokenizer, block_size=model.config.context_length)

@@ -24,6 +24,8 @@ def main() -> None:
     args = parser.parse_args()
     model, _ = load_checkpoint(args.checkpoint, map_location=args.device)
     tokenizer = Tokenizer.load(args.tokenizer)
+    if tokenizer.vocab_size != model.config.vocab_size:
+        raise SystemExit("tokenizer vocabulary does not match checkpoint model")
     dataset = InstructionDataset.from_jsonl(args.instructions, tokenizer, model.config.context_length)
     history = train_model(model, dataset, config=TrainingConfig(epochs=args.epochs, batch_size=args.batch_size, learning_rate=args.learning_rate, seed=args.seed, device=args.device), checkpoint_path=args.output)
     for row in history:
