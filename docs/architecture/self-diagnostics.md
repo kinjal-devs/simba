@@ -55,3 +55,12 @@ When `--verify` runs pytest, the verifier additionally extracts each failure's t
 - Findings without a source location are project-level checks or limitations, not line-level code defects.
 
 The next investigation layer can correlate call paths, recent changes and repeated failures to propose a root cause. That conclusion must cite evidence and remain marked as a hypothesis until a targeted test confirms it.
+
+
+## Root-cause investigation (schema v1)
+
+Run `simba-diagnose --investigate` to add an evidence-based investigation section to the JSON report. Combine it with `--verify --investigate` to inspect captured pytest failures as well.
+
+The investigator uses deterministic rules for known static findings, reads the existing finding-code history to identify recurrence, and classifies test failure mechanisms. It records evidence, confidence, a recommended next step and an explicit status. For example, a parser-reported syntax error is a detected cause; an assertion mismatch is only a failure mechanism because the implementation, expectation or fixture data could be wrong.
+
+The investigator is read-only. It does not execute tests, inspect arbitrary files beyond the supplied report/history, call external services, edit source, install packages or generate patches. Its conclusions are limited to evidence already present in the report and local history. A traceback frame is not automatically treated as the upstream root cause.
