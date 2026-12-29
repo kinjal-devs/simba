@@ -1,6 +1,7 @@
 #include "simba/runtime.hpp"
 
 #include <cmath>
+#include <cstddef>
 #include <exception>
 #include <string>
 #include <vector>
