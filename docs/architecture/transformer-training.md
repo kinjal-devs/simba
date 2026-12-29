@@ -19,7 +19,7 @@ The attention implementation uses a causal mask and intentionally favors a reada
 
 `TokenBlockDataset` turns one flat sequence of token IDs into fixed-length input/target windows. Each target is the input shifted by one token. The training loop uses AdamW, gradient clipping, deterministic seeding, optional validation loss, and checkpoint writes after each epoch.
 
-A cosine-annealing learning-rate schedule decays from the configured learning rate toward `learning_rate * min_learning_rate_ratio` over the requested training steps. The default minimum ratio is `0.1`. The checkpoint stores optimizer and scheduler states so a resumed run can continue their state. Set the total epoch target on the initial run when planning a cosine schedule; extending a run after its original schedule has completed continues from its saved end-of-schedule learning rate.
+A cosine learning-rate schedule decays toward `learning_rate * min_learning_rate_ratio` over the requested total steps. The default minimum ratio is `0.1`. The schedule clamps at its minimum instead of cycling upward. Scheduler and optimizer states are saved in checkpoints. When resuming with a larger total epoch target, the schedule uses the new target horizon and continues from the saved scheduler step.
 
 Perplexity is reported as `exp(loss)` for both training and validation when validation data exists. It is a transformation of cross-entropy loss, not an independent quality guarantee. Validation metrics are omitted when the corpus split is too small to create a validation block.
 
