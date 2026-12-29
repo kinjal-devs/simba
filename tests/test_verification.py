@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 
 from simba_core.verification import verify_response
 
-
 NOW = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
 
 
