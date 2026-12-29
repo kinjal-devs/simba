@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 
 torch = pytest.importorskip("torch")
 
 from simba_core.tokenizer import Tokenizer
-from simba_core.training.corpus import Document, DatasetSplits
+from simba_core.training.corpus import DatasetSplits, Document
 from simba_core.training.pipeline import (
     build_data_loaders,
     build_tokenized_splits,
@@ -15,8 +17,6 @@ from simba_core.training.pipeline import (
 
 
 def make_document(text: str) -> Document:
-    import hashlib
-
     return Document("memory.txt", text, hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
@@ -33,9 +33,7 @@ def make_splits() -> DatasetSplits:
 def test_tokenizer_is_trained_from_training_split_only() -> None:
     splits = make_splits()
     tokenizer = train_tokenizer(splits.train, vocab_size=270, min_frequency=2)
-    learned_bytes = b"".join(
-        merge.token_bytes for merge in tokenizer.merges
-    )
+    learned_bytes = b"".join(merge.token_bytes for merge in tokenizer.merges)
     assert b"validation only words" not in learned_bytes
     assert b"heldout test phrase" not in learned_bytes
     assert tokenizer.decode(tokenizer.encode("SIMBA UTF-8 ☃")) == "SIMBA UTF-8 ☃"
