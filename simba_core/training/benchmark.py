@@ -1,4 +1,4 @@
-""""Deterministic text-generation benchmark runner for SIMBA checkpoints."""
+"""Deterministic text-generation benchmark runner for SIMBA checkpoints."""
 from __future__ import annotations
 
 import json
@@ -108,4 +108,3 @@ def run_benchmark(
         "results": rows,
     }
 }
-"
