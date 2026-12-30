@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import unicodedata
 from collections import Counter
@@ -91,7 +92,7 @@ def prepare_story_corpus(
         raise ValueError("min_chars must be a positive integer")
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or max_chars < min_chars:
         raise ValueError("max_chars must be an integer >= min_chars")
-    if not 0.0 <= min_letter_ratio <= 1.0:
+    if not math.isfinite(min_letter_ratio) or not 0.0 <= min_letter_ratio <= 1.0:
         raise ValueError("min_letter_ratio must be between 0 and 1")
 
     files: set[Path] = set()
@@ -109,7 +110,7 @@ def prepare_story_corpus(
     seen: set[str] = set()
     kept: list[str] = []
     for path in sorted(files, key=lambda item: item.as_posix()):
-        for location, raw_text in _read_records(path):
+        for _, raw_text in _read_records(path):
             counts["records_seen"] += 1
             try:
                 text = _normalize(raw_text)
