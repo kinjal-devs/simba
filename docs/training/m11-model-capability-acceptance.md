@@ -6,7 +6,7 @@ M11 establishes evidence for what SIMBA can actually do. It separates implemente
 
 ## Repository baseline
 
-The baseline for this milestone is the integrated `main` commit `77a4ef42a8719bc52699041518ec7ba6b120a142`.
+The baseline for this milestone is the integrated main commit 77a4ef42a8719bc52699041518ec7ba6b120a142.
 
 Implemented tooling confirmed in the repository:
 
@@ -67,13 +67,13 @@ simba-benchmark artifacts/checkpoint.pt data/benchmark.jsonl --tokenizer artifac
 simba-capability-audit --training-corpus data/train --evaluation-corpus data/test --tokenizer artifacts/tokenizer.json --benchmark-report artifacts/benchmark.json --output artifacts/capability-audit.json
 ```
 
-The exact directory arguments must match the dataset layout emitted by the preparation command. Review the CLI help if a local layout differs. Exact match and token F1 are diagnostic metrics, not a full measure of correctness, helpfulness, reasoning or safety. Add human-reviewed examples and record failure categories.
+The capability-audit command accepts separate training and evaluation corpus paths. The dataset preparation command writes a manifest; it does not materialize split directories. Build the data/train and data/test inputs from the manifest's recorded document membership before running the contamination audit, and preserve the manifest with the report. If your corpus is supplied as a single file, create the split-specific input files from the recorded membership rather than passing the same unsplit corpus to both audit arguments. Exact match and token F1 are diagnostic metrics, not a full measure of correctness, helpfulness, reasoning or safety. Add human-reviewed examples and record failure categories.
 
 ## External provider smoke test
 
 The OpenAI-compatible adapter is explicitly configured and does not start a server or download a model. For a live test, run a separately installed compatible inference server, then configure its base URL and model name in the provider example documented in [model providers](../architecture/model-providers.md). Keep the endpoint on loopback for local tests; never commit credentials. A live test is only valid when the request and response are captured as a reproducible test result.
 
-A GGUF model served by llama.cpp is not a native `.simba` model. It is a separate provider backend. Do not report it as evidence that SIMBA's own training pipeline produced that model.
+A GGUF model served by llama.cpp is not a native .simba model. It is a separate provider backend. Do not report it as evidence that SIMBA's own training pipeline produced that model.
 
 ## Release decision
 
