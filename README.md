@@ -4,13 +4,14 @@ SIMBA is a zero-budget project to build a language-model stack: tokenizer, train
 
 ## Current status
 
-- M0 foundation, M1 byte-level BPE tokenizer and M2 PyTorch Transformer/training are implemented.
-- Self-diagnostics are implemented and locally verified.
-- M3/M4 provide an integrated FP32 vertical slice: checkpoint + tokenizer export to a self-contained `.simba` file, strict C++ loading, byte-BPE tokenization, Transformer inference, KV cache, UTF-8-safe generation and Python/C++ parity.
-- M5 transport/client work is on the `feat/m5-transport-client` branch: local HTTP/SSE API, C ABI, browser client and optional Android JNI bridge. Termux server/native checks are verified; Android NDK app integration remains unverified.
-- FP16/Q8 quantization and SIMD optimization remain future work.
-- M6 training pipeline (corpus preparation through checkpointing, evaluation, fine-tuning and export) is implemented and its tiny CPU workflow has been exercised. A genuinely held-out corpus evaluation and useful language quality remain pending.
-- M7 adds corpus/tokenizer audits, generation benchmarks, validation-selected best checkpoints, an experiment ledger and reproducible release-candidate packaging. Validation is in progress.
+- M0–M5 foundations are integrated on `main`: byte-level BPE, PyTorch Transformer training, the versioned FP32 `.simba` artifact, C++17 inference with KV cache, Python/C++ parity, local HTTP/SSE API, C ABI and browser client.
+- M5 Android JNI integration and an Android ARM64 app build are present. The Android CI build passes; physical-device acceptance remains pending.
+- M6 training workflows cover corpus preparation, deterministic splits, tokenizer/data loaders, pretraining, checkpoint resume, held-out evaluation, instruction fine-tuning and export. The tiny CPU workflow is exercised; meaningful held-out evaluation on a sufficiently large, licensed corpus is still pending.
+- M7/M8 quality tooling includes corpus and tokenizer audits, contamination checks, task-sliced capability summaries, generation benchmarks, validation-selected checkpoints, experiment tracking, training optimizations and native performance benchmarks. These tools exist; a real-corpus capability report has not yet been accepted.
+- M9 adds bounded tool use and multimodal routing, including local model-backed image/audio adapters and a cross-modal pipeline. End-to-end quality and target-device acceptance remain separate checks.
+- M10 adds namespaced SQLite memory, local model inventory/integrity checks, diagnostics, deterministic evidence verification and a replaceable OpenAI-compatible model-provider interface.
+- FP16/Q8 quantization and SIMD optimization remain future work. The current native `.simba` format supports FP32; external GGUF models are served through a separate compatible inference server, not loaded as `.simba` files.
+- SIMBA has not yet demonstrated general-purpose assistant quality. A successful build, passing unit tests, a model hash check or a tiny training run is not a language-quality certification.
 
 ## Project principles
 
@@ -45,34 +46,41 @@ SIMBA is a zero-budget project to build a language-model stack: tokenizer, train
 - UTF-8-safe streamed output with callback cancellation.
 - CI compares native C++ logits with PyTorch logits for a deterministic tiny model.
 
-### M5 — Transport and clients (implementation in progress)
+### M5 — Transport and clients
 
 - Standard-library local HTTP server with health, model-list, generation and OpenAI-style completion/chat endpoints.
 - Server-Sent Events streaming; client disconnects propagate cancellation into the native generation loop.
 - Local model load/reload lifecycle and bearer authentication when binding beyond loopback.
 - Local browser chat page, C ABI and optional Android NDK/JNI wrapper.
 - Offline after the source, native library, Python runtime and `.simba` model are installed; no cloud API required.
+- Android ARM64 CI build is verified; physical-device integration remains unverified.
 
 The v1 format currently supports FP32 only. FP16 and Q8 require a versioned storage extension and numerical tests; they are not claimed as implemented.
 
-### Self-diagnostics
+### M6–M8 — Training and quality workflow
 
-- Read-only project inspection, local import checks, test-gap heuristics and disposable-workspace dynamic coverage.
-- Diagnostics do not automatically modify source files.
+- Deterministic dataset manifests and train/validation/test splits; tokenizer fitting is limited to training data.
+- Pretraining, durable checkpoint resume, held-out evaluation, instruction fine-tuning and native export.
+- Corpus hygiene, contamination and tokenizer coverage audits; task-labelled generation benchmarks; validation-based checkpoint selection; experiment ledger.
+- Training memory/performance controls and native inference benchmark tooling.
+- These are evaluation and engineering tools. They do not prove that a particular trained checkpoint is a useful assistant.
 
+### M9 — Tools and multimodal foundation
 
-### Deterministic evidence verification
+- Bounded tool registry and routing.
+- Local model-backed image/audio adapters and cross-modal orchestration.
+- Requires separate backend availability, model, data and device acceptance tests.
 
-- Standard-library prompt builder and independent Python gate for structured model claims.
-- Checks evidence IDs, trust/expiry/supersession, exact quotations, typed fact keys and canonical statements; rejects unsupported claims and reports conflicts.
-- This is a typed-fact verifier, not general natural-language entailment. Wiring it into a conversational worker remains future work.
-- See `docs/architecture/deterministic-verification.md`.
-
-### M10 — Local platform services
+### M10 — Platform services and model providers
 
 - Namespaced SQLite memory with persistence and TTL, local `.simba` model inventory with SHA-256 integrity checks, and read-only platform diagnostics.
-- Composes existing retrieval, tools, multimodal routing and model inventory; no paid service or network access is required.
-- Device acceptance and useful-model quality still require separate validation.
+- Deterministic evidence verification for structured claims; this is not general natural-language entailment.
+- Replaceable OpenAI-compatible chat provider for separately operated inference servers such as llama.cpp.
+- Provider selection is explicit. The adapter does not download models or start servers, and no conversation is silently forwarded to another endpoint.
+
+## Model capability acceptance
+
+See [M11 — Model capability and acceptance](docs/training/m11-model-capability-acceptance.md) for the evidence checklist, reproducible commands and the distinction between implemented tooling and accepted model quality.
 
 ## Install and test (Termux)
 
@@ -89,14 +97,13 @@ cmake --build build --parallel 2
 
 For a complete small Termux training walkthrough using the included seed corpus, see [First trained SIMBA demonstration model](docs/training/first-model.md). This produces a limited demo model, not a general-purpose assistant.
 
-
 Prepare a reproducible dataset manifest from local TXT, JSON or JSONL files:
 
 ```sh
 simba-prepare-data data/corpus --manifest artifacts/dataset-manifest.json --validation-fraction 0.05 --test-fraction 0.05
 ```
 
-See [M6.1 dataset preparation](docs/training/m6-dataset-pipeline.md) for supported formats and guarantees. M6.1 corpus preparation and M6.2 tokenizer/data-loader integration are implemented and Termux-verified.
+See [M6.1 dataset preparation](docs/training/m6-dataset-pipeline.md) for supported formats and guarantees. M6.1 corpus preparation and M6.2 tokenizer/data-loader integration are implemented.
 
 Prepare the tokenizer from the training split only, then build deterministic training/validation/test token windows and loaders:
 
@@ -133,7 +140,7 @@ Serve the exported model locally (after building the native library):
 python -m simba_core.server --model ./artifacts/model.simba --library ./build/libsimba.so
 ```
 
-Open `http://127.0.0.1:8787` for the local browser client. See `docs/architecture/transport-client.md` for API and streaming details.
+Open `http://127.0.0.1:8787` for the local browser client. See [transport and client architecture](docs/architecture/transport-client.md) for API and streaming details.
 
 Create an offline ZIP containing the model, native library, local server and browser client:
 
@@ -151,4 +158,5 @@ cmake --build build --parallel 2
 ctest --test-dir build --output-on-failure
 ```
 
-See `docs/architecture/simba-binary-format.md` and `docs/architecture/native-runtime.md` for format and runtime details.
+See [SIMBA binary format](docs/architecture/simba-binary-format.md) and [native runtime](docs/architecture/native-runtime.md) for details.
+```
