@@ -65,7 +65,7 @@ You can override the model or port before starting the server:
 SIMBA_QWEN_MODEL='Qwen/Qwen3-0.6B-GGUF:Q8_0' SIMBA_QWEN_PORT=8080 bash scripts/termux-local-qwen.sh serve
 ```
 
-The smoke command currently targets port 8080 and the default model alias.
+The smoke command uses the same configured port and the default model alias.
 No API key is configured or required for this loopback connection.
 
 ## Troubleshooting
