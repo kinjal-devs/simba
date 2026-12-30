@@ -60,6 +60,20 @@ The v1 format currently supports FP32 only. FP16 and Q8 require a versioned stor
 - Read-only project inspection, local import checks, test-gap heuristics and disposable-workspace dynamic coverage.
 - Diagnostics do not automatically modify source files.
 
+
+### Deterministic evidence verification
+
+- Standard-library prompt builder and independent Python gate for structured model claims.
+- Checks evidence IDs, trust/expiry/supersession, exact quotations, typed fact keys and canonical statements; rejects unsupported claims and reports conflicts.
+- This is a typed-fact verifier, not general natural-language entailment. Wiring it into a conversational worker remains future work.
+- See `docs/architecture/deterministic-verification.md`.
+
+### M10 — Local platform services
+
+- Namespaced SQLite memory with persistence and TTL, local `.simba` model inventory with SHA-256 integrity checks, and read-only platform diagnostics.
+- Composes existing retrieval, tools, multimodal routing and model inventory; no paid service or network access is required.
+- Device acceptance and useful-model quality still require separate validation.
+
 ## Install and test (Termux)
 
 ```sh
