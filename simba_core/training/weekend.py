@@ -15,8 +15,6 @@ import time
 from pathlib import Path
 
 import torch
-from datasets import load_dataset
-
 from simba_core.export.binary import export_checkpoint
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.tokenizer import EOS_ID, Tokenizer
@@ -33,14 +31,18 @@ PROMPTS = (
 
 def token_blocks(tokenizer: Tokenizer, split: str, stories: int, block_size: int) -> torch.Tensor:
     """Read a bounded HF streaming split and pack independent fixed windows."""
+    from datasets import load_dataset  # optional training dependency, loaded only for this runner
+
     dataset = load_dataset("roneneldan/TinyStories", split=split, streaming=True)
     tokens: list[int] = []
+    seen = 0
     for row in dataset:
+        seen += 1
         text = row.get("text", "")
         if isinstance(text, str) and text.strip():
             tokens.extend(tokenizer.encode(text))
             tokens.append(EOS_ID)
-        if len(tokens) >= stories * 80:
+        if seen >= stories:
             break
     width = block_size + 1
     usable = len(tokens) // width * width
