@@ -231,6 +231,9 @@ def main() -> None:
     payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
     payload["best_validation_loss"] = min(best_loss, final_loss)
     torch.save(payload, checkpoint)
+    if final_loss < best_loss:
+        save_checkpoint(best_checkpoint, model, optimizer=optimizer, epoch=0, step=args.max_steps,
+                        data_fingerprint=digest, scaler=scaler)
 
     native_samples = []
     for prompt in PROMPTS:
@@ -255,7 +258,7 @@ def main() -> None:
     (eval_dir / "native_report.json").write_text(json.dumps(native_report, indent=2) + "\n", encoding="utf-8")
     external_report = {
         "track": "external_llm",
-        "origin": "external_provider",
+        "origin": "not_run",
         "isolated_from_native": True,
         "status": "not_configured_by_native_training_run",
         "samples": [],
