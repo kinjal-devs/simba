@@ -22,6 +22,7 @@ def save_checkpoint(
     epoch: int = 0,
     step: int = 0,
     data_fingerprint: str | None = None,
+    scaler: Any | None = None,
 ) -> None:
     """Atomically persist model/training state and reproducibility metadata."""
     if epoch < 0 or step < 0:
@@ -44,6 +45,8 @@ def save_checkpoint(
         payload["optimizer_state"] = optimizer.state_dict()
     if scheduler is not None:
         payload["scheduler_state"] = scheduler.state_dict()
+    if scaler is not None:
+        payload["scaler_state"] = scaler.state_dict()
     temporary = destination.with_name(destination.name + ".tmp")
     try:
         torch.save(payload, temporary)
