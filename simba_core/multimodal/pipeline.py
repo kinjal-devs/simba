@@ -1,8 +1,8 @@
 """Bounded cross-modal orchestration over local media adapters and a text model."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from simba_core.multimodal.router import MediaInput, MultimodalRouter
 
