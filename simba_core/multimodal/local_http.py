@@ -12,10 +12,10 @@ import json
 import mimetypes
 import uuid
 from dataclasses import dataclass
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, build_opener, HTTPRedirectHandler
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from simba_core.multimodal.router import MediaInput
 

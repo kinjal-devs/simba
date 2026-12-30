@@ -1,8 +1,12 @@
 import json
+
 import pytest
 
 from simba_core.multimodal.local_http import (
-    LocalBackendError, LocalSpeechAdapter, LocalVisionAdapter, _LocalClient,
+    LocalBackendError,
+    LocalSpeechAdapter,
+    LocalVisionAdapter,
+    _LocalClient,
 )
 from simba_core.multimodal.router import MediaInput
 
@@ -44,7 +48,7 @@ def test_speech_transcription_and_tts(monkeypatch):
 
     monkeypatch.setattr(adapter.client, "request", fake_request)
     assert adapter.process(MediaInput("audio", "audio/wav", b"RIFF-data")) == "hello SIMBA"
-    assert "name=\"file\"" in seen["data"].decode(errors="ignore")
+    assert 'name="file"' in seen["data"].decode(errors="ignore")
     assert adapter.synthesize("Hello") == b"RIFF-audio"
     assert seen["path"] == "/v1/audio/speech"
 

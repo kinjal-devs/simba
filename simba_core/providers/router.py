@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from simba_core.providers.protocol import ModelProvider
 from simba_core.providers.openai_compatible import ChatResponse
+from simba_core.providers.protocol import ModelProvider
 
 
 class ProviderRouter:
