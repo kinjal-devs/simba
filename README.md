@@ -78,7 +78,7 @@ Prepare a local TinyStories-compatible JSON/JSONL corpus (no downloads or paid A
 simba-language-prepare ./data/raw/tinystories --output ./data/processed/tinystories.jsonl
 ```
 
-See [English language-learning corpus](docs/training/language-learning-corpus.md) for filtering, license checks, pretraining, and held-out evaluation.
+See [English language-learning corpus](docs/training/language-learning-corpus.md) for filtering, license checks, pretraining, and fixed-prompt generation evaluation. Use `simba-language-evaluate` to compare generated output on the same prompt suite.
 
 ## Train, export and run
 
