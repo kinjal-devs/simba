@@ -59,3 +59,30 @@ A successful data-preparation or training command proves only that the pipeline
 runs. English quality needs a held-out prompt suite scored for grammar,
 completeness, consistency, repetition, and relevance, plus human review. Tiny
 story fluency does not establish broad factual knowledge or general reasoning.
+
+
+## Fixed-prompt generation evaluation
+
+Create a small JSONL prompt suite and keep it unchanged between checkpoint
+comparisons:
+
+```json
+{"prompt":"Write a short story about a lost kite.","category":"story"}
+{"prompt":"Explain how a seed grows into a plant.","category":"explanation"}
+{"prompt":"Describe a rainy morning in three sentences.","category":"description"}
+```
+
+Run the same suite against each checkpoint:
+
+```sh
+simba-language-evaluate ./artifacts/simba-tinystories.pt ./data/eval/prompts.jsonl \
+  --tokenizer ./artifacts/tinystories-tokenizer.json \
+  --max-new-tokens 64 \
+  --report ./artifacts/language-generation-report.json
+```
+
+The report stores each generated answer plus transparent surface diagnostics:
+empty-output rate, exact prompt-copy rate, mean word count, distinct-2, and
+repeated-trigram ratio. These are warning signals only. They do not grade
+grammar, relevance, factual accuracy, or coherence. Manually compare the same
+prompts across checkpoints and record human ratings separately.
