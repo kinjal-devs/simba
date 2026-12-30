@@ -19,8 +19,21 @@ dev = ["pytest>=8,<10", "ruff>=0.6,<1", "coverage>=7.6,<8", "tomli>=2; python_ve
 [project.scripts]
 simba-tokenizer-train = "simba_core.tokenizer.cli:main"
 simba-train = "simba_core.training.cli:main"
+simba-prepare-data = "simba_core.training.corpus_cli:main"
+simba-tokenize-data = "simba_core.training.pipeline_cli:main"
+simba-evaluate = "simba_core.training.evaluation_cli:main"
+simba-finetune = "simba_core.training.finetune_cli:main"
+simba-audit-data = "simba_core.training.quality_cli:main"
+simba-benchmark = "simba_core.training.benchmark_cli:main"
+simba-diagnose-generation = "simba_core.training.intelligence_cli:main"
+simba-capability-audit = "simba_core.training.capability_cli:main"
+simba-native-benchmark = "simba_core.training.native_benchmark_cli:main"
+simba-release = "simba_core.training.release_cli:main"
 simba-export = "simba_core.export.binary:main"
 simba-diagnose = "simba_core.diagnostics.cli:main"
+simba-serve = "simba_core.server:main"
+simba-bundle = "simba_core.bundle:main"
+simba-platform-diagnose = "simba_core.platform.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["simba_core*"]
@@ -32,3 +45,6 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.setuptools.package-data]
+simba_core = ["web/*.html"]

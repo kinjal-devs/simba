@@ -20,6 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("corpus", type=Path, help="directory containing UTF-8 .txt files")
     parser.add_argument("--tokenizer", type=Path, required=True, help="M1 tokenizer JSON file")
     parser.add_argument("--output", type=Path, default=Path("artifacts/simba_checkpoint.pt"))
+    parser.add_argument("--best-checkpoint", type=Path, help="save the lowest validation-loss checkpoint")
     parser.add_argument("--resume-from", type=Path, help="resume from a training checkpoint")
     parser.add_argument("--epochs", type=int, default=1, help="total target epoch count")
     parser.add_argument("--block-size", type=int, default=64)
@@ -28,6 +29,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--gradient-accumulation-steps", type=int, default=1)
+    parser.add_argument("--early-stopping-patience", type=int)
+    parser.add_argument("--early-stopping-min-delta", type=float, default=0.0)
     parser.add_argument("--device", default="cpu")
     return parser
 
@@ -80,10 +84,14 @@ def main() -> None:
             epochs=args.epochs,
             batch_size=args.batch_size,
             learning_rate=args.learning_rate,
+            gradient_accumulation_steps=args.gradient_accumulation_steps,
+            early_stopping_patience=args.early_stopping_patience,
+            early_stopping_min_delta=args.early_stopping_min_delta,
             device=args.device,
         ),
         checkpoint_path=args.output,
         resume_from=args.resume_from,
+        best_checkpoint_path=args.best_checkpoint,
     )
     for row in history:
         print(
