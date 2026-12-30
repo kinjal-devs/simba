@@ -2,6 +2,8 @@ import json
 
 import pytest
 
+pytest.importorskip("torch")
+
 from simba_core.training.language_evaluation import load_prompt_records, text_diagnostics
 
 
