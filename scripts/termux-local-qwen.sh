@@ -54,11 +54,12 @@ smoke() {
   if [ ! -x "$PYTHON" ]; then
     PYTHON="$(command -v python)"
   fi
-  "$PYTHON" - <<'PY'
+  SIMBA_QWEN_PORT="$PORT" "$PYTHON" - <<'PY'
+import os
 from simba_core.providers import OpenAICompatibleProvider, ProviderRouter
 
 provider = OpenAICompatibleProvider(
-    "http://127.0.0.1:8080",
+    "http://127.0.0.1:" + os.environ.get("SIMBA_QWEN_PORT", "8080"),
     "simba-qwen3-0.6b",
     timeout=180,
 )
