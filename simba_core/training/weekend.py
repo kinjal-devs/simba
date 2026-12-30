@@ -167,11 +167,13 @@ def main() -> None:
     model = SIMBATransformer(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
     scaler_type = getattr(torch.amp, "GradScaler", None)
-    scaler = (
-        scaler_type("cuda", enabled=device.type == "cuda")
-        if scaler_type is not None
-        else torch.cuda.amp.GradScaler(enabled=device.type == "cuda")
-    )
+    if scaler_type is None:
+        scaler = torch.cuda.amp.GradScaler(enabled=device.type == "cuda")
+    else:
+        try:
+            scaler = scaler_type("cuda", enabled=device.type == "cuda")
+        except TypeError:  # compatibility with early torch.amp releases
+            scaler = torch.cuda.amp.GradScaler(enabled=device.type == "cuda")
     start_step = 0
     best_loss = math.inf
     if args.resume:
