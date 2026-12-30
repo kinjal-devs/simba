@@ -43,7 +43,7 @@ def test_checkpoint_persists_optional_scaler_state(tmp_path):
         ModelConfig(vocab_size=260, context_length=8, d_model=16, n_layers=1, n_heads=2, n_kv_heads=2)
     )
     optimizer = torch.optim.AdamW(model.parameters())
-    scaler = torch.amp.GradScaler("cuda", enabled=False)
+    scaler = torch.cuda.amp.GradScaler(enabled=False)
     path = tmp_path / "latest.pt"
     save_checkpoint(path, model, optimizer=optimizer, scaler=scaler, step=7)
     restored, payload = load_checkpoint(path)
