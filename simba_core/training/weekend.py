@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import torch
+
 from simba_core.export.binary import export_checkpoint
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.tokenizer import EOS_ID, Tokenizer
@@ -35,9 +36,7 @@ def token_blocks(tokenizer: Tokenizer, split: str, stories: int, block_size: int
 
     dataset = load_dataset("roneneldan/TinyStories", split=split, streaming=True)
     tokens: list[int] = []
-    seen = 0
-    for row in dataset:
-        seen += 1
+    for seen, row in enumerate(dataset, start=1):
         text = row.get("text", "")
         if isinstance(text, str) and text.strip():
             tokens.extend(tokenizer.encode(text))
