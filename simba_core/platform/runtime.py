@@ -12,6 +12,7 @@ from simba_core.multimodal.router import MediaAdapter, MultimodalRouter
 from simba_core.platform.diagnostics import diagnose
 from simba_core.platform.memory import MemoryStore
 from simba_core.platform.models import ModelRegistry
+from simba_core.providers.router import ProviderRouter
 
 
 class PlatformRuntime:
@@ -26,6 +27,7 @@ class PlatformRuntime:
         self.models = ModelRegistry(self.data_dir / "models")
         self.tools: ToolRegistry = default_registry()
         self.multimodal = MultimodalRouter()
+        self.providers = ProviderRouter()
 
     def create_agent(
         self,
@@ -35,6 +37,9 @@ class PlatformRuntime:
     ) -> AgentRunner:
         """Create a bounded agent using only this runtime's registered tools."""
         return AgentRunner(model, self.tools, max_steps=max_steps)
+
+    def register_provider(self, provider: Any) -> None:
+        self.providers.register(provider)
 
     def register_media_adapter(self, adapter: MediaAdapter) -> None:
         """Register an explicitly supplied local adapter; no model is downloaded."""

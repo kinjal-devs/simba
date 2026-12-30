@@ -57,6 +57,7 @@ def test_registry_rejects_outside_path(tmp_path):
 def test_platform_runtime_composes_local_components(tmp_path):
     runtime = PlatformRuntime(tmp_path / "data", "user-1")
     assert runtime.namespace == "user-1"
+    assert runtime.providers.names() == []
     assert {item["name"] for item in runtime.tools.describe()} == {"calculator", "unit_converter"}
     assert runtime.tools.invoke("calculator", {"expression": "7 + 4"})["result"] == 11
     assert runtime.knowledge.add_document("source-a", "SIMBA uses local retrieval.") == 1
