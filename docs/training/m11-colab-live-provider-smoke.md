@@ -28,6 +28,7 @@ import pathlib, shutil, subprocess, sys, time, urllib.request
 
 ROOT = pathlib.Path("/content/simba")
 MODEL = "Qwen/Qwen3-0.6B-GGUF:Q8_0"
+MODEL_ALIAS = "simba-qwen3-0.6b"
 LOG = pathlib.Path("/content/simba-llama-server.log")
 
 # Get SIMBA source and install its dependency-free package.
@@ -55,7 +56,7 @@ if llama is None:
 # Bind only to loopback; no ngrok, tunnel, or public ingress.
 with LOG.open("w") as log:
     server = subprocess.Popen(
-        [llama, "serve", "-hf", MODEL, "--host", "127.0.0.1", "--port", "8080", "--ctx-size", "4096"],
+        [llama, "serve", "-hf", MODEL, "--alias", MODEL_ALIAS, "--host", "127.0.0.1", "--port", "8080", "--ctx-size", "4096", "--no-webui"],
         stdout=log,
         stderr=subprocess.STDOUT,
     )
@@ -78,7 +79,7 @@ try:
 
     provider = OpenAICompatibleProvider(
         "http://127.0.0.1:8080",
-        MODEL,
+        MODEL_ALIAS,
         timeout=180,
     )
     router = ProviderRouter()
@@ -101,6 +102,7 @@ finally:
     except subprocess.TimeoutExpired:
         server.kill()
         server.wait(timeout=5)
+    subprocess.run([llama, "service", "stop"], check=False, capture_output=True)
 ```
 
 ## What counts as a pass
