@@ -70,6 +70,16 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel 2
 ```
 
+## English language-learning corpus
+
+Prepare a local TinyStories-compatible JSON/JSONL corpus (no downloads or paid APIs):
+
+```sh
+simba-language-prepare ./data/raw/tinystories --output ./data/processed/tinystories.jsonl
+```
+
+See [English language-learning corpus](docs/training/language-learning-corpus.md) for filtering, license checks, pretraining, and held-out evaluation.
+
 ## Train, export and run
 
 For a complete small Termux training walkthrough using the included seed corpus, see [First trained SIMBA demonstration model](docs/training/first-model.md). This produces a limited demo model, not a general-purpose assistant.
