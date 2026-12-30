@@ -73,6 +73,8 @@ The capability-audit command accepts separate training and evaluation corpus pat
 
 The OpenAI-compatible adapter is explicitly configured and does not start a server or download a model. For a live test, run a separately installed compatible inference server, then configure its base URL and model name in the provider example documented in [model providers](../architecture/model-providers.md). Keep the endpoint on loopback for local tests; never commit credentials. A live test is only valid when the request and response are captured as a reproducible test result.
 
+For a free, reproducible first live test, follow [M11 Colab live provider smoke test](m11-colab-live-provider-smoke.md). It starts the official llama.cpp server and SIMBA adapter in the same Colab runtime, uses the official Qwen3-0.6B GGUF baseline, and does not expose a public endpoint. The notebook run itself is still pending; adding the procedure is not evidence of a live pass.
+
 A GGUF model served by llama.cpp is not a native .simba model. It is a separate provider backend. Do not report it as evidence that SIMBA's own training pipeline produced that model.
 
 ## Release decision
