@@ -82,6 +82,8 @@ The v1 format currently supports FP32 only. FP16 and Q8 require a versioned stor
 
 See [M11 — Model capability and acceptance](docs/training/m11-model-capability-acceptance.md) for the evidence checklist, reproducible commands and the distinction between implemented tooling and accepted model quality.
 
+For local Android inference without an external API, follow [Qwen3 on Termux](docs/training/termux-local-qwen.md). This uses a separately built llama.cpp server and a local GGUF model; the phone supplies the compute and storage.
+
 ## Install and test (Termux)
 
 ```sh
