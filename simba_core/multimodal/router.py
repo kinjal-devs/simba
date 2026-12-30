@@ -48,6 +48,10 @@ class MultimodalRouter:
             raise ValueError("adapter name required and modality unique")
         self._adapters[adapter.modality] = adapter
 
+    @property
+    def adapter_count(self) -> int:
+        return len(self._adapters)
+
     def process(self, item: MediaInput) -> MediaResult:
         if item.modality not in self._MIME or item.mime_type not in self._MIME[item.modality]:
             raise ValueError("modality and MIME type do not match")
