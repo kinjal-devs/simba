@@ -166,7 +166,12 @@ def main() -> None:
 
     model = SIMBATransformer(config).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=0.1)
-    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
+    scaler_type = getattr(torch.amp, "GradScaler", None)
+    scaler = (
+        scaler_type("cuda", enabled=device.type == "cuda")
+        if scaler_type is not None
+        else torch.cuda.amp.GradScaler(enabled=device.type == "cuda")
+    )
     start_step = 0
     best_loss = math.inf
     if args.resume:
@@ -246,6 +251,7 @@ def main() -> None:
         "architecture": config.to_dict(),
         "step": args.max_steps,
         "validation_loss": final_loss,
+        "dataset_fingerprint_sha256": digest,
         "perplexity": math.exp(min(final_loss, 20)),
         "training_seconds": round(elapsed, 2),
         "device": str(device),
