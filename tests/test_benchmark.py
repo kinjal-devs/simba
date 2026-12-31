@@ -13,6 +13,12 @@ def test_load_benchmark_jsonl(tmp_path):
     assert load_benchmark(path) == [{"prompt": "Question?", "reference": "Answer."}]
 
 
+def test_load_benchmark_preserves_task_label(tmp_path):
+    path = tmp_path / "tasks.jsonl"
+    path.write_text(json.dumps({"prompt": "Question?", "reference": "Answer.", "task": "reasoning"}) + "\n")
+    assert load_benchmark(path) == [{"prompt": "Question?", "reference": "Answer.", "task": "reasoning"}]
+
+
 def test_load_benchmark_rejects_empty_reference(tmp_path):
     path = tmp_path / "tasks.jsonl"
     path.write_text(json.dumps({"prompt": "Question?", "reference": " "}) + "\n")

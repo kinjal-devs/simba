@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 
 from simba_core.model import SIMBATransformer
 from simba_core.training.checkpoint import load_checkpoint, restore_rng_state, save_checkpoint
+from simba_core.training.optimization import EarlyStopping, seed_everything, train_accumulated_epoch
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,21 @@ class TrainingConfig:
     min_learning_rate_ratio: float = 0.1
     seed: int = 42
     device: str = "cpu"
+    gradient_accumulation_steps: int = 1
+    early_stopping_patience: int | None = None
+    early_stopping_min_delta: float = 0.0
 
     def __post_init__(self) -> None:
         if any(isinstance(value, bool) or not isinstance(value, int) for value in (self.epochs, self.batch_size, self.seed)):
             raise TypeError("epochs, batch_size, and seed must be integers")
         if self.epochs <= 0 or self.batch_size <= 0:
             raise ValueError("epochs and batch_size must be positive")
+        if isinstance(self.gradient_accumulation_steps, bool) or not isinstance(self.gradient_accumulation_steps, int) or self.gradient_accumulation_steps < 1:
+            raise ValueError("gradient_accumulation_steps must be a positive integer")
+        if self.early_stopping_patience is not None and (isinstance(self.early_stopping_patience, bool) or not isinstance(self.early_stopping_patience, int) or self.early_stopping_patience < 1):
+            raise ValueError("early_stopping_patience must be a positive integer or None")
+        if not math.isfinite(self.early_stopping_min_delta) or self.early_stopping_min_delta < 0:
+            raise ValueError("early_stopping_min_delta must be finite and non-negative")
         numeric = (self.learning_rate, self.weight_decay, self.gradient_clip, self.min_learning_rate_ratio)
         if not all(math.isfinite(value) for value in numeric):
             raise ValueError("training numeric settings must be finite")
@@ -106,7 +116,9 @@ def train_model(
     settings = config or TrainingConfig()
     if best_checkpoint_path is not None and validation_dataset is None:
         raise ValueError("best_checkpoint_path requires a validation dataset")
-    torch.manual_seed(settings.seed)
+    if settings.early_stopping_patience is not None and validation_dataset is None:
+        raise ValueError("early stopping requires a validation dataset")
+    seed_everything(settings.seed)
     device = torch.device(settings.device)
     model.to(device)
     train_loader = DataLoader(train_dataset, batch_size=settings.batch_size, shuffle=True)
@@ -120,7 +132,8 @@ def train_model(
         lr=settings.learning_rate,
         weight_decay=settings.weight_decay,
     )
-    total_steps = max(1, settings.epochs * len(train_loader))
+    steps_per_epoch = math.ceil(len(train_loader) / settings.gradient_accumulation_steps)
+    total_steps = max(1, settings.epochs * steps_per_epoch)
     minimum_ratio = settings.min_learning_rate_ratio
 
     def cosine_multiplier(current_step: int) -> float:
@@ -153,21 +166,24 @@ def train_model(
 
     history: list[dict[str, float | int | None]] = []
     best_validation_loss = math.inf
+    stopper = (
+        EarlyStopping(patience=settings.early_stopping_patience, min_delta=settings.early_stopping_min_delta)
+        if settings.early_stopping_patience is not None else None
+    )
     for epoch in range(start_epoch + 1, settings.epochs + 1):
-        model.train()
-        batch_losses: list[float] = []
-        for batch in train_loader:
-            batch_losses.append(
-                train_one_step(model, batch, optimizer, gradient_clip=settings.gradient_clip)
-            )
+        train_report = train_accumulated_epoch(
+            model, train_loader, optimizer,
+            accumulation_steps=settings.gradient_accumulation_steps,
+            gradient_clip=settings.gradient_clip,
+        )
+        optimizer_steps = int(train_report["optimizer_steps"])
+        for _ in range(optimizer_steps):
             scheduler.step()
-            step += 1
-        if not batch_losses:
-            raise ValueError("training dataset produced no batches")
+        step += optimizer_steps
         validation_loss = (
             evaluate_loss(model, validation_loader) if validation_loader is not None else None
         )
-        train_loss = sum(batch_losses) / len(batch_losses)
+        train_loss = float(train_report["loss"])
         history.append(
             {
                 "epoch": epoch,
@@ -200,4 +216,6 @@ def train_model(
                 step=step,
                 data_fingerprint=data_fingerprint,
             )
+        if stopper is not None and validation_loss is not None and stopper.update(validation_loss):
+            break
     return history

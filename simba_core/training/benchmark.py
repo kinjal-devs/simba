@@ -47,7 +47,13 @@ def load_benchmark(path: str | Path) -> list[dict[str, str]]:
             raise ValueError(f"line {line_number}: prompt must be non-empty text")
         if not isinstance(reference, str) or not reference.strip():
             raise ValueError(f"line {line_number}: reference/expected must be non-empty text")
-        examples.append({"prompt": prompt.strip(), "reference": reference.strip()})
+        example = {"prompt": prompt.strip(), "reference": reference.strip()}
+        if "task" in item:
+            task = item["task"]
+            if not isinstance(task, str) or not task.strip():
+                raise ValueError(f"line {line_number}: task must be non-empty text")
+            example["task"] = task.strip()
+        examples.append(example)
     if not examples:
         raise ValueError("benchmark file contains no examples")
     return examples
@@ -84,6 +90,7 @@ def run_benchmark(
             "index": index,
             "prompt": example["prompt"],
             "reference": reference,
+            "task": example.get("task", "unspecified"),
             "generated": generated,
             "exact_match": _normalize(generated) == _normalize(reference),
             "token_f1": _token_f1(generated, reference),

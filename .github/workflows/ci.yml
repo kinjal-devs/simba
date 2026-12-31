@@ -43,6 +43,19 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build native engine
         run: cmake --build build --config Release --parallel 2
+      - name: Train the minimum-viable SIMBA model
+        run: >-
+          python -m simba_core.training.bootstrap data/seed
+          --output-dir build/simba-mvp --epochs 1 --vocab-size 512
+          --block-size 32 --d-model 32 --layers 1 --heads 2 --batch-size 2
+      - name: Run the trained artifact in native inference
+        run: ./build/simba-generate build/simba-mvp/model.simba "SIMBA is" 8
+      - name: Upload trained SIMBA MVP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: simba-mvp-trained-model
+          path: build/simba-mvp/
+          if-no-files-found: error
       - name: Compare C++ logits with PyTorch reference
         run: python tests/native_parity.py build/simba-logits build/tiny.simba
       - name: Check lint
