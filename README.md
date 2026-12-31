@@ -92,6 +92,8 @@ simba-tokenize-data data/corpus --tokenizer-output artifacts/simba_tokenizer.jso
 
 See [M6.2 tokenizer and data-loader integration](docs/training/m6-tokenizer-loader.md) for leakage safeguards and the Python API. See [M6.3-M6.7 complete workflow](docs/training/m6-complete-workflow.md) for pretraining, resume, held-out evaluation, instruction fine-tuning, and native acceptance. See [M7 quality workflow](docs/training/m7-quality-workflow.md) for audits, generation benchmarks, experiment tracking and release packaging.
 
+For bounded-memory Hugging Face dataset streaming, see [Hugging Face streaming pretraining](docs/training/huggingface-streaming.md). Install the optional extra with `python -m pip install -e ".[train,stream]"` and run `simba-stream-train`.
+
 Train a tokenizer from UTF-8 text files:
 
 ```sh
