@@ -7,6 +7,7 @@ from pathlib import Path
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.training.streaming import (
     StreamingTokenBlocks,
+    evaluate_streaming_model,
     open_huggingface_stream,
     sample_stream_for_tokenizer,
     train_streaming_model,
@@ -83,6 +84,19 @@ def main() -> None:
         shuffle_buffer=args.shuffle_buffer,
         seed=args.seed,
     )
+    validation_data = StreamingTokenBlocks(
+        validation_stream,
+        tokenizer,
+        block_size=args.block_size,
+        text_column=args.text_column,
+        max_documents=args.validation_documents,
+        max_chars_per_document=args.max_chars_per_document,
+        max_total_chars=args.max_total_chars,
+        chunk_chars=args.chunk_chars,
+        max_examples=max(args.batch_size * 20, args.batch_size),
+        shuffle_buffer=args.shuffle_buffer,
+        seed=args.seed + 1,
+    )
     model = SIMBATransformer(
         ModelConfig(
             vocab_size=tokenizer.vocab_size,
@@ -102,11 +116,15 @@ def main() -> None:
         device=args.device,
         checkpoint_path=args.checkpoint_output,
     )
+    validation_loss = evaluate_streaming_model(
+        model, validation_data, max_batches=20, batch_size=args.batch_size, device=args.device
+    )
     print(f"Dataset: {args.dataset} [{args.split}]")
     print(f"Tokenizer vocabulary: {tokenizer.vocab_size}")
     print(f"Tokenizer sample: {len(tokenizer_sample)} documents")
     print(f"Validation documents reserved: {args.validation_documents}")
     print(f"Training: {report['steps']} steps; mean batch loss={report['mean_batch_loss']:.4f}")
+    print(f"Validation loss: {validation_loss}")
     print(f"Tokenizer saved: {args.tokenizer_output}")
     print(f"Checkpoint saved: {args.checkpoint_output}")
 
