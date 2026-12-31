@@ -43,7 +43,8 @@ def open_huggingface_stream(
             "python -m pip install -e '.[stream]'"
         ) from exc
 
-    stream = load_dataset(dataset_id, split=split, streaming=True)
+    # Read only the text column so Parquet shards with differing metadata schemas remain compatible.
+    stream = load_dataset(dataset_id, split=split, streaming=True, columns=["text"])
     return stream.shuffle(seed=seed, buffer_size=shuffle_buffer)
 
 
