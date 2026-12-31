@@ -85,9 +85,9 @@ def sample_stream_for_tokenizer(
     records: Iterable[Mapping[str, Any]],
     *,
     text_column: str = "text",
-    max_documents: int = 2_000,
-    max_chars_per_document: int = 20_000,
-    max_total_chars: int = 5_000_000,
+    max_documents: int = 500,
+    max_chars_per_document: int = 10_000,
+    max_total_chars: int = 250_000,
 ) -> list[str]:
     """Collect a deliberately bounded sample for BPE; never materializes the full corpus."""
     return list(
@@ -107,9 +107,9 @@ def train_tokenizer_from_stream_sample(
     vocab_size: int = 2_048,
     min_frequency: int = 2,
     text_column: str = "text",
-    max_documents: int = 2_000,
-    max_chars_per_document: int = 20_000,
-    max_total_chars: int = 5_000_000,
+    max_documents: int = 500,
+    max_chars_per_document: int = 10_000,
+    max_total_chars: int = 250_000,
 ) -> Tokenizer:
     """Train byte-BPE on a bounded sample from the training stream only."""
     sample = sample_stream_for_tokenizer(
