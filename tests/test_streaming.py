@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import torch
+
 from simba_core.tokenizer import Tokenizer
 from simba_core.training.streaming import (
     StreamingTokenBlocks,
@@ -24,7 +26,7 @@ def test_iter_text_records_enforces_document_and_character_limits() -> None:
             max_total_chars=22,
         )
     )
-    assert result == ["first document", "second "]
+    assert result == ["first document", "second d"]
     assert sum(map(len, result)) <= 22
 
 
@@ -57,4 +59,5 @@ def test_streaming_token_blocks_yield_bounded_fixed_windows() -> None:
     for inputs, targets in windows:
         assert inputs.shape == (8,)
         assert targets.shape == (8,)
-        assert inputs.dtype.name if hasattr(inputs.dtype, "name") else str(inputs.dtype)
+        assert inputs.dtype == torch.long
+        assert targets.dtype == torch.long
