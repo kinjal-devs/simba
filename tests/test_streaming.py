@@ -61,3 +61,33 @@ def test_streaming_token_blocks_yield_bounded_fixed_windows() -> None:
         assert targets.shape == (8,)
         assert inputs.dtype == torch.long
         assert targets.dtype == torch.long
+
+def test_open_huggingface_stream_selects_only_text_column(monkeypatch) -> None:
+    import sys
+    from types import SimpleNamespace
+
+    from simba_core.training.streaming import open_huggingface_stream
+
+    class FakeStream:
+        def shuffle(self, *, seed, buffer_size):
+            assert seed == 7
+            assert buffer_size == 5
+            return self
+
+    calls = {}
+    def fake_load_dataset(dataset_id, **kwargs):
+        calls["dataset_id"] = dataset_id
+        calls.update(kwargs)
+        return FakeStream()
+
+    monkeypatch.setitem(sys.modules, "datasets", SimpleNamespace(load_dataset=fake_load_dataset))
+    stream = open_huggingface_stream(shuffle_buffer=5, seed=7)
+
+    assert isinstance(stream, FakeStream)
+    assert calls == {
+        "dataset_id": "PleIAs/English-PD",
+        "split": "train",
+        "streaming": True,
+        "columns": ["text"],
+    }
+
