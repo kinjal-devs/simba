@@ -40,7 +40,7 @@ def open_huggingface_stream(
     except ImportError as exc:
         raise RuntimeError(
             "Hub streaming requires the optional dependency: "
-            "python -m pip install -e ".[stream]""
+            "python -m pip install -e \'.[stream]'"
         ) from exc
 
     stream = load_dataset(dataset_id, split=split, streaming=True)
