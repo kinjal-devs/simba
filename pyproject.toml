@@ -14,10 +14,12 @@ dependencies = []
 
 [project.optional-dependencies]
 train = ["torch>=2.2"]
+stream = ["datasets>=3.0,<5"]
 dev = ["pytest>=8,<10", "ruff>=0.6,<1", "coverage>=7.6,<8", "tomli>=2; python_version < '3.11'"]
 
 [project.scripts]
 simba-tokenizer-train = "simba_core.tokenizer.cli:main"
+simba-stream-train = "simba_core.training.streaming_cli:main"
 simba-train = "simba_core.training.cli:main"
 simba-bootstrap = "simba_core.training.bootstrap:main"
 simba-prepare-data = "simba_core.training.corpus_cli:main"
