@@ -196,6 +196,41 @@ class StreamingTokenBlocks(IterableDataset[tuple[torch.Tensor, torch.Tensor]]):
         yield from buffer
 
 
+
+@torch.no_grad()
+def evaluate_streaming_model(
+    model: SIMBATransformer,
+    dataset: StreamingTokenBlocks,
+    *,
+    max_batches: int = 20,
+    batch_size: int = 2,
+    device: str = "cpu",
+) -> float | None:
+    """Evaluate on a separate bounded stream without retaining its token IDs."""
+    if max_batches < 1 or batch_size < 1:
+        raise ValueError("max_batches and batch_size must be positive")
+    target_device = torch.device(device)
+    was_training = model.training
+    model.to(target_device)
+    model.eval()
+    weighted_loss = 0.0
+    token_count = 0
+    try:
+        loader = DataLoader(dataset, batch_size=batch_size, num_workers=0)
+        for batch_index, (inputs, targets) in enumerate(loader):
+            if batch_index >= max_batches:
+                break
+            inputs, targets = inputs.to(target_device), targets.to(target_device)
+            count = targets.numel()
+            _, loss = model(inputs, targets)
+            if loss is None or not torch.isfinite(loss):
+                raise RuntimeError("streaming evaluation produced a missing or non-finite loss")
+            weighted_loss += float(loss.detach().cpu()) * count
+            token_count += count
+    finally:
+        model.train(was_training)
+    return weighted_loss / token_count if token_count else None
+
 def train_streaming_model(
     model: SIMBATransformer,
     dataset: StreamingTokenBlocks,
