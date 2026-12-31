@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import torch
+
 from simba_core.model import ModelConfig, SIMBATransformer
 from simba_core.training.streaming import (
     StreamingTokenBlocks,
@@ -53,6 +55,7 @@ def main() -> None:
     if args.heads < 1 or args.d_model % args.heads:
         raise SystemExit("--d-model must be divisible by --heads")
 
+    torch.manual_seed(args.seed)
     stream = open_huggingface_stream(
         args.dataset, split=args.split, shuffle_buffer=args.shuffle_buffer, seed=args.seed
     )
