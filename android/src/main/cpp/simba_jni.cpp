@@ -118,7 +118,14 @@ Java_ai_simba_NativeRuntime_nativeGenerate(JNIEnv* env, jclass, jlong handle,
     try {
         const std::string prompt_text = from_java(env, prompt);
         auto* runtime = reinterpret_cast<simba::Runtime*>(handle);
-        return to_java(env, runtime->generate(prompt_text, static_cast<std::uint32_t>(max_tokens)));
+        // Collect the streamed text so the reply does not repeat the prompt.
+        std::string reply;
+        runtime->generate_stream(prompt_text, static_cast<std::uint32_t>(max_tokens),
+            [&reply](const std::string& chunk) {
+                reply += chunk;
+                return true;
+            });
+        return to_java(env, reply);
     } catch (const std::exception& error) {
         throw_java(env, error.what());
         return nullptr;

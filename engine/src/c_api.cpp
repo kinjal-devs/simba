@@ -61,6 +61,13 @@ char* simba_generate(simba_handle* handle, const char* prompt, uint32_t max_new_
 
 int simba_generate_stream(simba_handle* handle, const char* prompt,
     uint32_t max_new_tokens, simba_stream_callback callback, void* user_data) {
+    return simba_generate_stream_sampled(
+        handle, prompt, max_new_tokens, 0.0F, 0, 1.0F, 0, callback, user_data);
+}
+
+int simba_generate_stream_sampled(simba_handle* handle, const char* prompt,
+    uint32_t max_new_tokens, float temperature, uint32_t top_k, float top_p, uint64_t seed,
+    simba_stream_callback callback, void* user_data) {
     try {
         if (handle == nullptr || prompt == nullptr || callback == nullptr)
             throw std::invalid_argument("handle, prompt and callback are required");
@@ -68,7 +75,7 @@ int simba_generate_stream(simba_handle* handle, const char* prompt,
         const bool completed = handle->runtime.generate_stream(prompt, max_new_tokens,
             [callback, user_data](const std::string& chunk) {
                 return callback(chunk.data(), static_cast<uint64_t>(chunk.size()), user_data) != 0;
-            });
+            }, {}, simba::SamplingConfig{temperature, top_k, top_p, seed});
         return completed ? 0 : 1;
     } catch (const std::exception& error) {
         last_error = error.what();

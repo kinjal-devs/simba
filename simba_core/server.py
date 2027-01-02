@@ -3,6 +3,7 @@
 from __future__ import annotations  # noqa: I001
 
 import argparse
+import contextlib
 import ctypes
 import json
 import os
@@ -15,11 +16,16 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 
 STREAM_CALLBACK = ctypes.CFUNCTYPE(
     ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p
 )
+
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+PUBLIC_PATHS = ("/", "/index.html")
 
 
 class SimbaError(RuntimeError):
@@ -36,6 +42,11 @@ class NativeModel:
             ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, STREAM_CALLBACK, ctypes.c_void_p,
         ]
         self.library.simba_generate_stream.restype = ctypes.c_int
+        self.library.simba_generate_stream_sampled.argtypes = [
+            ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_float, ctypes.c_uint32,
+            ctypes.c_float, ctypes.c_uint64, STREAM_CALLBACK, ctypes.c_void_p,
+        ]
+        self.library.simba_generate_stream_sampled.restype = ctypes.c_int
         self.library.simba_last_error.argtypes = []
         self.library.simba_last_error.restype = ctypes.c_char_p
         self.path = str(Path(model_path).resolve())
@@ -56,11 +67,17 @@ class NativeModel:
                 self.handle = None
                 self._closed = True
 
-    def stream(self, prompt: str, max_tokens: int, on_text: Any) -> bool:
+    def stream(
+        self, prompt: str, max_tokens: int, on_text: Any, sampling: dict[str, Any] | None = None
+    ) -> bool:
         with self._generation_lock:
-            return self._stream_unlocked(prompt, max_tokens, on_text)
+            if self._closed:
+                raise SimbaError("model is closed")
+            return self._stream_unlocked(prompt, max_tokens, on_text, sampling)
 
-    def _stream_unlocked(self, prompt: str, max_tokens: int, on_text: Any) -> bool:
+    def _stream_unlocked(
+        self, prompt: str, max_tokens: int, on_text: Any, sampling: dict[str, Any] | None
+    ) -> bool:
         def receive(pointer: int, length: int, _user_data: int) -> int:
             try:
                 chunk = ctypes.string_at(pointer, length).decode("utf-8")
@@ -69,53 +86,119 @@ class NativeModel:
                 return 0
 
         callback = STREAM_CALLBACK(receive)
-        status = self.library.simba_generate_stream(
-            self.handle, prompt.encode("utf-8"), max_tokens, callback, None
-        )
+        if sampling is None:
+            status = self.library.simba_generate_stream(
+                self.handle, prompt.encode("utf-8"), max_tokens, callback, None
+            )
+        else:
+            status = self.library.simba_generate_stream_sampled(
+                self.handle, prompt.encode("utf-8"), max_tokens, sampling["temperature"],
+                sampling["top_k"], sampling["top_p"], sampling["seed"], callback, None,
+            )
         if status < 0:
             raise SimbaError(self.error())
         return status == 0
 
 
 class ModelManager:
+    """Holds the active model and unloads a replaced one once its last request ends."""
+
     def __init__(self, model: NativeModel) -> None:
         self._model = model
-        self._retired: list[NativeModel] = []
+        self._users: dict[NativeModel, int] = {}
         self._lock = threading.RLock()
 
     def acquire(self) -> NativeModel:
+        """Return the active model for metadata reads. Use lease() to generate."""
         with self._lock:
             return self._model
+
+    @contextlib.contextmanager
+    def lease(self):
+        with self._lock:
+            model = self._model
+            self._users[model] = self._users.get(model, 0) + 1
+        try:
+            yield model
+        finally:
+            with self._lock:
+                self._users[model] -= 1
+                idle = not self._users[model]
+                if idle:
+                    del self._users[model]
+                retired = idle and model is not self._model
+            if retired:
+                model.close()
 
     def reload(self, library_path: str, model_path: str) -> None:
         replacement = NativeModel(library_path, model_path)
         with self._lock:
             previous = self._model
             self._model = replacement
-            self._retired.append(previous)
+            busy = previous in self._users
+        if not busy:
+            previous.close()
 
     def close(self) -> None:
         with self._lock:
-            self._model.close()
-            for retired in self._retired:
-                retired.close()
-            self._retired.clear()
+            models = {self._model, *self._users}
+        for model in models:
+            model.close()
 
 
 def _message_prompt(messages: list[dict[str, Any]]) -> str:
-    parts: list[str] = []
+    """Render chat turns in the instruction format used by InstructionDataset.
+
+    System text is prepended to the next user turn. A single user message renders
+    exactly as it does in fine-tuning.
+    """
+    rendered = ""
+    system: list[str] = []
     for item in messages:
         if not isinstance(item, dict):
-            continue
+            raise TypeError("each message must be an object")
         role = str(item.get("role", "user")).strip().lower()
         content = item.get("content", "")
         if isinstance(content, list):
             content = " ".join(
                 str(part.get("text", "")) for part in content if isinstance(part, dict)
             )
-        parts.append(f"{role}: {content}")
-    parts.append("assistant:")
-    return "\n".join(parts)
+        content = str(content).strip()
+        if role == "system":
+            system.append(content)
+        elif role == "user":
+            instruction = "\n\n".join([*system, content])
+            system = []
+            separator = "\n" if rendered else ""
+            rendered += f"{separator}### Instruction:\n{instruction}\n### Response:\n"
+        elif role == "assistant":
+            rendered += content
+        else:
+            raise ValueError(f"unsupported message role: {role}")
+    if not rendered:
+        raise ValueError("messages must include a user message")
+    return rendered
+
+
+def _sampling(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Validate sampling fields. Temperature 0 (the default) means greedy decoding."""
+    temperature = payload.get("temperature", 0)
+    top_p = payload.get("top_p", 1)
+    top_k = payload.get("top_k", 0)
+    seed = payload.get("seed")
+    if type(temperature) not in (int, float) or not 0 <= temperature <= 2:
+        raise ValueError("temperature must be between 0 and 2")
+    if type(top_p) not in (int, float) or not 0 < top_p <= 1:
+        raise ValueError("top_p must be greater than 0 and at most 1")
+    if type(top_k) is not int or not 0 <= top_k <= 0xFFFFFFFF:
+        raise ValueError("top_k must be a non-negative integer")
+    if seed is None:
+        seed = secrets.randbits(63)
+    if type(seed) is not int or not 0 <= seed < 2**64:
+        raise ValueError("seed must be a non-negative 64-bit integer")
+    if temperature == 0:
+        return None
+    return {"temperature": float(temperature), "top_p": float(top_p), "top_k": top_k, "seed": seed}
 
 
 def _chunks(text: str, size: int = 24):
@@ -172,15 +255,35 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
             self.end_headers()
 
-        def _authorized(self) -> bool:
-            if not require_auth:
-                return True
+        def _has_token(self) -> bool:
             supplied = self.headers.get("Authorization", "").removeprefix("Bearer ")
-            return admin_token is not None and secrets.compare_digest(supplied, admin_token)
+            return admin_token is not None and secrets.compare_digest(
+                supplied.encode("utf-8"), admin_token.encode("utf-8")
+            )
+
+        def _trusted_source(self) -> bool:
+            """Reject cross-site pages and, on loopback, DNS-rebound host names."""
+            host = self.headers.get("Host", "")
+            try:
+                name = urlsplit("//" + host).hostname
+                origin = self.headers.get("Origin")
+                if origin is not None and urlsplit(origin).netloc.lower() != host.lower():
+                    return False
+            except ValueError:
+                return False
+            return require_auth or name in LOOPBACK_HOSTS
+
+        def _allowed(self) -> bool:
+            if not self._trusted_source():
+                self._json(403, {"error": "untrusted Host or Origin"})
+                return False
+            if require_auth and self.path not in PUBLIC_PATHS and not self._has_token():
+                self._json(401, {"error": "bearer token required"})
+                return False
+            return True
 
         def do_GET(self) -> None:
-            if not self._authorized():
-                self._json(401, {"error": "bearer token required"})
+            if not self._allowed():
                 return
             if self.path in ("/", "/index.html"):
                 page = Path(__file__).parent / "web" / "index.html"
@@ -205,16 +308,77 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                 return
             self._json(404, {"error": "not found"})
 
+        def _respond(
+            self, model: NativeModel, prompt: str, max_tokens: int, stream: bool,
+            sampling: dict[str, Any] | None,
+        ) -> None:
+            if self.path == "/generate" and not stream:
+                pieces: list[str] = []
+                model.stream(prompt, max_tokens, lambda chunk: pieces.append(chunk) or True, sampling)
+                self._json(200, {"text": "".join(pieces), "model": Path(model.path).name})
+                return
+
+            request_id = "chatcmpl-" + uuid.uuid4().hex
+            created = int(time.time())
+            is_chat = self.path == "/v1/chat/completions"
+            if stream:
+                self._headers(200, "text/event-stream; charset=utf-8")
+                self.wfile.write(b": SIMBA stream\n\n")
+                self.wfile.flush()
+
+                def emit(chunk: str) -> bool:
+                    if not self._client_connected():
+                        return False
+                    choice_delta = {"content": chunk} if is_chat else {}
+                    choice = {"index": 0, "delta": choice_delta} if is_chat else {
+                        "index": 0, "text": chunk, "finish_reason": None
+                    }
+                    event = {
+                        "id": request_id, "object": "chat.completion.chunk" if is_chat
+                        else "text_completion", "created": created,
+                        "model": Path(model.path).name, "choices": [choice],
+                    }
+                    self.wfile.write(("data: " + json.dumps(event, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                    self.wfile.flush()
+                    return True
+
+                completed = model.stream(prompt, max_tokens, emit, sampling)
+                if completed:
+                    final_choice = {"index": 0, "delta": {}, "finish_reason": "stop"} if is_chat else {"index": 0, "text": "", "finish_reason": "stop"}
+                    final_event = {"id": request_id, "object": "chat.completion.chunk" if is_chat else "text_completion", "created": created, "model": Path(model.path).name, "choices": [final_choice]}
+                    self.wfile.write(("data: " + json.dumps(final_event) + "\n\n").encode("utf-8"))
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                return
+
+            pieces = []
+            model.stream(prompt, max_tokens, lambda chunk: pieces.append(chunk) or True, sampling)
+            text = "".join(pieces)
+            if self.path == "/generate":
+                self._json(200, {"text": text, "model": Path(model.path).name})
+                return
+            if is_chat:
+                response = {
+                    "id": request_id, "object": "chat.completion", "created": created,
+                    "model": Path(model.path).name,
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
+                                 "finish_reason": "stop"}],
+                }
+            else:
+                response = {
+                    "id": request_id, "object": "text_completion", "created": created,
+                    "model": Path(model.path).name,
+                    "choices": [{"index": 0, "text": text, "finish_reason": "stop"}],
+                }
+            self._json(200, response)
+
         def do_POST(self) -> None:
-            if not self._authorized():
-                self._json(401, {"error": "bearer token required"})
+            if not self._allowed():
                 return
             try:
                 payload = self._body()
                 if self.path == "/admin/reload":
-                    if admin_token is None or not secrets.compare_digest(
-                        self.headers.get("Authorization", "").removeprefix("Bearer "), admin_token
-                    ):
+                    if not self._has_token():
                         self._json(403, {"error": "admin token required"})
                         return
                     model_path = payload.get("model")
@@ -240,68 +404,10 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                 if max_tokens < 0 or max_tokens > 1024:
                     raise ValueError("max_tokens must be between 0 and 1024")
                 stream = bool(payload.get("stream", False))
-                model = manager.acquire()
-
-                if self.path == "/generate" and not stream:
-                    pieces: list[str] = []
-                    model.stream(prompt, max_tokens, lambda chunk: pieces.append(chunk) or True)
-                    self._json(200, {"text": "".join(pieces), "model": Path(model.path).name})
-                    return
-
-                request_id = "chatcmpl-" + uuid.uuid4().hex
-                created = int(time.time())
-                is_chat = self.path == "/v1/chat/completions"
-                if stream:
-                    self._headers(200, "text/event-stream; charset=utf-8")
-                    self.wfile.write(b": SIMBA stream\n\n")
-                    self.wfile.flush()
-
-                    def emit(chunk: str) -> bool:
-                        if not self._client_connected():
-                            return False
-                        choice_delta = {"content": chunk} if is_chat else {}
-                        choice = {"index": 0, "delta": choice_delta} if is_chat else {
-                            "index": 0, "text": chunk, "finish_reason": None
-                        }
-                        event = {
-                            "id": request_id, "object": "chat.completion.chunk" if is_chat
-                            else "text_completion", "created": created,
-                            "model": Path(model.path).name, "choices": [choice],
-                        }
-                        self.wfile.write(("data: " + json.dumps(event, ensure_ascii=False) + "\n\n").encode("utf-8"))
-                        self.wfile.flush()
-                        return True
-
-                    completed = model.stream(prompt, max_tokens, emit)
-                    if completed:
-                        final_choice = {"index": 0, "delta": {}, "finish_reason": "stop"} if is_chat else {"index": 0, "text": "", "finish_reason": "stop"}
-                        final_event = {"id": request_id, "object": "chat.completion.chunk" if is_chat else "text_completion", "created": created, "model": Path(model.path).name, "choices": [final_choice]}
-                        self.wfile.write(("data: " + json.dumps(final_event) + "\n\n").encode("utf-8"))
-                        self.wfile.write(b"data: [DONE]\n\n")
-                        self.wfile.flush()
-                    return
-
-                pieces = []
-                model.stream(prompt, max_tokens, lambda chunk: pieces.append(chunk) or True)
-                text = "".join(pieces)
-                if self.path == "/generate":
-                    self._json(200, {"text": text, "model": Path(model.path).name})
-                    return
-                if is_chat:
-                    response = {
-                        "id": request_id, "object": "chat.completion", "created": created,
-                        "model": Path(model.path).name,
-                        "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
-                                     "finish_reason": "stop"}],
-                    }
-                else:
-                    response = {
-                        "id": request_id, "object": "text_completion", "created": created,
-                        "model": Path(model.path).name,
-                        "choices": [{"index": 0, "text": text, "finish_reason": "stop"}],
-                    }
-                self._json(200, response)
-            except (ValueError, TypeError, json.JSONDecodeError) as error:
+                sampling = _sampling(payload)
+                with manager.lease() as model:
+                    self._respond(model, prompt, max_tokens, stream, sampling)
+            except (ValueError, TypeError, OverflowError, json.JSONDecodeError) as error:
                 self._json(400, {"error": str(error)})
             except (BrokenPipeError, ConnectionError):
                 return
@@ -311,6 +417,14 @@ def create_handler(manager: ModelManager, library_path: str, admin_token: str | 
                 self._json(500, {"error": f"internal server error: {error}"})
 
     return Handler
+
+
+class _IPv6Server(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+
+def _server_class(host: str) -> type[ThreadingHTTPServer]:
+    return _IPv6Server if ":" in host else ThreadingHTTPServer
 
 
 def main() -> None:
@@ -324,15 +438,16 @@ def main() -> None:
     args = parser.parse_args()
     if not args.library:
         parser.error("--library or SIMBA_LIBRARY is required")
-    if args.host not in ("127.0.0.1", "localhost", "::1") and not args.admin_token:
+    if args.host not in LOOPBACK_HOSTS and not args.admin_token:
         parser.error("remote binding requires --admin-token")
     model = NativeModel(args.library, args.model)
     manager = ModelManager(model)
-    remote = args.host not in ("127.0.0.1", "localhost", "::1")
-    server = ThreadingHTTPServer((args.host, args.port), create_handler(
+    remote = args.host not in LOOPBACK_HOSTS
+    server = _server_class(args.host)((args.host, args.port), create_handler(
         manager, args.library, args.admin_token, require_auth=remote
     ))
-    print(f"SIMBA API ready: http://{args.host}:{args.port}")
+    shown = f"[{args.host}]" if ":" in args.host else args.host
+    print(f"SIMBA API ready: http://{shown}:{args.port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from simba_core.multimodal.router import MediaInput
 
@@ -57,7 +57,7 @@ class _LocalClient:
             raise ValueError("timeout must be between 0.1 and 300 seconds")
         if not 1024 <= self.max_response_bytes <= 32 * 1024 * 1024:
             raise ValueError("max_response_bytes must be between 1 KiB and 32 MiB")
-        self._opener = build_opener(_NoRedirect())
+        self._opener = build_opener(ProxyHandler({}), _NoRedirect())
 
     def request(self, path: str, data: bytes, content_type: str) -> bytes:
         if not path.startswith("/") or "://" in path:

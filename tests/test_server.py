@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import socket
 import threading
@@ -13,7 +14,7 @@ from simba_core.server import _message_prompt, create_handler
 class FakeModel:
     path = "/tmp/test-model.simba"
 
-    def stream(self, prompt: str, max_tokens: int, on_text):
+    def stream(self, prompt: str, max_tokens: int, on_text, sampling=None):
         for chunk in ("hello", " world"):
             if on_text(chunk) is False:
                 return False
@@ -26,6 +27,10 @@ class FakeManager:
 
     def acquire(self):
         return self.model
+
+    @contextlib.contextmanager
+    def lease(self):
+        yield self.model
 
 
 def _request(server, method: str, path: str, payload=None, headers=None):
@@ -47,7 +52,7 @@ def test_message_prompt_formats_roles_and_content() -> None:
     assert _message_prompt([
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": "hi"},
-    ]) == "user: hello\nassistant: hi\nassistant:"
+    ]) == "### Instruction:\nhello\n### Response:\nhi"
 
 
 def test_local_server_health_generate_and_openai_chat() -> None:

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 
@@ -140,6 +141,42 @@ std::size_t utf8_complete_prefix(const std::string& input) {
         i += count;
     }
     return i;
+}
+
+std::uint32_t select_token(const std::vector<float>& logits, const SamplingConfig& sampling,
+                           std::mt19937_64& rng) {
+    if (sampling.temperature <= 0.0F)
+        return static_cast<std::uint32_t>(
+            std::distance(logits.begin(), std::max_element(logits.begin(), logits.end())));
+
+    // IDs 0, 1 and 3 are padding, beginning-of-text and unknown: never sample them.
+    std::vector<std::uint32_t> candidates{2};
+    for (std::uint32_t id = 4; id < logits.size(); ++id) candidates.push_back(id);
+    std::stable_sort(candidates.begin(), candidates.end(),
+        [&logits](std::uint32_t a, std::uint32_t b) { return logits[a] > logits[b]; });
+    if (sampling.top_k > 0 && sampling.top_k < candidates.size()) candidates.resize(sampling.top_k);
+
+    std::vector<double> weights(candidates.size());
+    const double maximum = logits[candidates.front()];
+    double total = 0.0;
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        weights[i] = std::exp((logits[candidates[i]] - maximum) / sampling.temperature);
+        total += weights[i];
+    }
+    // Nucleus filter: keep the smallest leading set whose probability reaches top_p.
+    std::size_t kept = 0;
+    double mass = 0.0;
+    while (kept < candidates.size()) {
+        mass += weights[kept++];
+        if (mass >= sampling.top_p * total) break;
+    }
+    // Built from raw bits so a seed gives the same draw with every standard library.
+    double target = static_cast<double>(rng() >> 11) * (1.0 / 9007199254740992.0) * mass;
+    for (std::size_t i = 0; i < kept; ++i) {
+        target -= weights[i];
+        if (target < 0.0) return candidates[i];
+    }
+    return candidates[kept - 1];
 }
 
 struct LayerKVCache {
@@ -421,7 +458,11 @@ std::vector<float> Runtime::logits_cached(const std::vector<std::uint32_t>& ids)
 
 bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_tokens,
     const std::function<bool(const std::string&)>& on_text,
-    const std::function<bool()>& should_stop) const {
+    const std::function<bool()>& should_stop, const SamplingConfig& sampling) const {
+    if (!(sampling.temperature >= 0.0F) || !std::isfinite(sampling.temperature) ||
+        !(sampling.top_p > 0.0F && sampling.top_p <= 1.0F))
+        throw std::runtime_error("invalid sampling settings");
+    std::mt19937_64 rng(sampling.seed);
     auto ids = encode(prompt);
     if (ids.empty()) ids.push_back(4 + static_cast<unsigned char>(' '));
     if (ids.size() > config_.context_length)
@@ -438,8 +479,7 @@ bool Runtime::generate_stream(const std::string& prompt, std::uint32_t max_new_t
     std::size_t emitted = 0;
     for (std::uint32_t n = 0; n < max_new_tokens; ++n) {
         if (should_stop && should_stop()) return false;
-        const auto best = static_cast<std::uint32_t>(
-            std::distance(scores.begin(), std::max_element(scores.begin(), scores.end())));
+        const auto best = select_token(scores, sampling, rng);
         ids.push_back(best);
         if (best == 2) break;
         if (best == 3) {

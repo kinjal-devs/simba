@@ -21,6 +21,18 @@ int main(int argc, char** argv) {
         const std::string complete = model.generate("SIMBA", 8);
         if (complete.rfind("SIMBA", 0) != 0 || complete.substr(5) != streamed) return 1;
 
+        const auto sample = [&model](const simba::SamplingConfig& sampling) {
+            std::string text;
+            model.generate_stream("SIMBA", 8, [&text](const std::string& chunk) {
+                text += chunk;
+                return true;
+            }, {}, sampling);
+            return text;
+        };
+        // The same seed repeats; top_k == 1 is the same as greedy decoding.
+        if (sample({1.0F, 0, 1.0F, 42}) != sample({1.0F, 0, 1.0F, 42})) return 1;
+        if (sample({1.0F, 1, 1.0F, 42}) != streamed) return 1;
+
         bool callback_called = false;
         const bool completed_after_cancel = model.generate_stream("SIMBA", 8,
             [&callback_called](const std::string&) {

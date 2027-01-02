@@ -24,6 +24,15 @@ struct Tensor {
     std::vector<float> values;
 };
 
+// temperature == 0 selects the most likely token (greedy). top_k == 0 and top_p == 1 disable
+// those filters.
+struct SamplingConfig {
+    float temperature{0.0F};
+    std::uint32_t top_k{0};
+    float top_p{1.0F};
+    std::uint64_t seed{0};
+};
+
 class Runtime {
 public:
     static Runtime load(const std::string& path);
@@ -34,7 +43,8 @@ public:
     std::string generate(const std::string& prompt, std::uint32_t max_new_tokens) const;
     bool generate_stream(const std::string& prompt, std::uint32_t max_new_tokens,
         const std::function<bool(const std::string&)>& on_text,
-        const std::function<bool()>& should_stop = {}) const;
+        const std::function<bool()>& should_stop = {},
+        const SamplingConfig& sampling = {}) const;
     const RuntimeConfig& config() const noexcept { return config_; }
 
 private:

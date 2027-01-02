@@ -136,3 +136,10 @@ python -m simba_core.bundle --model ./artifacts/model.simba \\
 Transfer and extract the archive on a compatible device with Python 3.10+ and the matching
 native-library ABI. On Linux, Termux or macOS, run chmod +x run.sh and ./run.sh. On Windows,
 run run.bat. The archive does not include Python itself or Android NDK runtime components.
+
+## Chat format, sampling and access rules
+
+- `/v1/chat/completions` renders turns in the fine-tuning format (`### Instruction:` / `### Response:`). `/generate` and `/v1/completions` pass the prompt through unchanged.
+- `temperature` (default 0, greedy), `top_k`, `top_p` and `seed` control sampling.
+- Requests with a foreign `Origin` are refused. On loopback, the `Host` must also be a loopback name.
+- When bound beyond loopback, the browser page loads without a token; API calls still require it.

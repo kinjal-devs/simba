@@ -45,6 +45,11 @@ jobs:
         run: cmake --build build --config Release --parallel 2
       - name: Compare C++ logits with PyTorch reference
         run: python tests/native_parity.py build/simba-logits build/tiny.simba
+      - name: Run C++ tests against the exported model
+        run: |
+          cmake -S . -B build
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
       - name: Check lint
         run: ruff check .
 
